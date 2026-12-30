@@ -25,8 +25,8 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <vector>
 
@@ -468,9 +468,10 @@ private:
   // call (see the comment of render()).
   GMANRayBVH bvh;
 
-  // The real per-sample visibility test and colour store; resolved into
-  // frameBuffer at the end of render(). getDepth returns its resolved depth.
-  std::unique_ptr<GMANSampleBuffer> sampleBuffer;
+  // The depth getDepth returns for each pixel, depthWidth pixels to a row;
+  // empty before the first frame.
+  std::vector<gman::Real> depths;
+  int depthWidth = 0;
 
   // The width of each camera sample, set by render() before its rows run and
   // read by all of them.
@@ -509,7 +510,7 @@ private:
   // this sample on the area emitters of the render, which every shading point
   // the sample reaches draws from. cutoff is that of the sample's tracers.
   void shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
-                   gman::Real rasterX, gman::Real rasterY, int sampleX, int sampleY,
+                   gman::Real rasterX, gman::Real rasterY, int sampleX, int sampleY, GMANSampleBuffer& sampleBuffer,
                    gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
                    GMANAreaLightSample& areaSample, gman::Real cutoff) const;
 
@@ -519,8 +520,8 @@ private:
   // coordinate.
   void shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld, GMANColor const& background,
                 GMANOptions::RasterInfo const& raster, int width, int xsamples, int ysamples, int py,
-                gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
-                GMANAreaLights const& areaLights, gman::Real cutoff) const;
+                GMANSampleBuffer& sampleBuffer, gman::IndirectPass const* indirectPass,
+                GMANRayOccluder const& shadingOccluder, GMANAreaLights const& areaLights, gman::Real cutoff) const;
 
 public:
   GMANRaytraceRenderer(); // default constructor
@@ -591,7 +592,9 @@ public:
   // Camera-space z of the nearest sample at (x, y), RI_INFINITY where none
   // hit, which is the uncovered value of the sample buffer. Unlike getDepth of
   // the z-buffer, this is not post-projection z.
-  gman::Real getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
+  gman::Real getDepth(int x, int y) const {
+    return depths.empty() ? RI_INFINITY : depths[static_cast<std::size_t>(y) * depthWidth + x];
+  }
 
   // return its primitive factory
   virtual GMANPrimitiveFactory* getPrimitiveFactory(void);

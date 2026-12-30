@@ -25,7 +25,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <vector>
 
 #include "gman/export.h"
@@ -40,7 +39,6 @@
 #include "gmanrayprimitivefactory.h"
 #include "gmanreal.h"
 #include "gmanrenderer.h"
-#include "gmansamplebuffer.h"
 #include "gmanvector.h"
 #include "gmanviewingsystem.h"
 #include "gmanworld.h"
@@ -216,9 +214,10 @@ private:
   // call, as the bvh of GMANRaytraceRenderer is.
   GMANRayBVH bvh;
 
-  // The real per-slot colour and alpha store; resolved into frameBuffer
-  // at the end of render(). getDepth returns its resolved depth.
-  std::unique_ptr<GMANSampleBuffer> sampleBuffer;
+  // The depth getDepth returns for each pixel, depthWidth pixels to a row;
+  // empty before the first frame.
+  std::vector<gman::Real> depths;
+  int depthWidth = 0;
 
   // The emitters of the scene, gman::emitters(world): every delta light, dome
   // light and eligible area light. They are built once at the top of
@@ -276,7 +275,9 @@ public:
 
   // Camera-space z of the nearest sample at (x, y), RI_INFINITY where no
   // path's camera ray ever hit anything.
-  gman::Real getDepth(int x, int y) const { return sampleBuffer ? sampleBuffer->getResolvedDepth(x, y) : RI_INFINITY; }
+  gman::Real getDepth(int x, int y) const {
+    return depths.empty() ? RI_INFINITY : depths[static_cast<std::size_t>(y) * depthWidth + x];
+  }
 
   // The last render() call's count of dropped paths, as getDepth reports
   // its resolved depth.

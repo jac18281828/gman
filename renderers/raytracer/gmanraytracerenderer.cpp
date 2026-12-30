@@ -29,7 +29,6 @@
 #include <cstdint>
 #include <format>
 #include <functional>
-#include <memory>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -620,9 +619,9 @@ GMANRaytraceRenderer::RayHit GMANRaytraceRenderer::nearestHit(GMANRay const& ray
 
 void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                        GMANColor const& background, gman::Real rasterX, gman::Real rasterY, int sampleX,
-                                       int sampleY, gman::IndirectPass const* indirectPass,
-                                       GMANRayOccluder const& shadingOccluder, GMANAreaLightSample& areaSample,
-                                       gman::Real cutoff) const {
+                                       int sampleY, GMANSampleBuffer& sampleBuffer,
+                                       gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
+                                       GMANAreaLightSample& areaSample, gman::Real cutoff) const {
   const auto ray = viewingSys->cameraRay(rasterX, rasterY);
   const auto hit = nearestHit(ray);
   if (hit.primitive == nullptr) {
@@ -647,14 +646,14 @@ void GMANRaytraceRenderer::shadeSample(GMANViewingSystem* viewingSys, GMANMatrix
   const auto coverage = gman::kWhite - composited.transmission;
   const auto alpha = GMANAlpha(coverage.getRed(), coverage.getGreen(), coverage.getBlue());
   accumulated = accumulated + composited.transmission * background;
-  sampleBuffer->zTestAndSet(sampleX, sampleY, sampleDepth, accumulated, alpha);
+  sampleBuffer.zTestAndSet(sampleX, sampleY, sampleDepth, accumulated, alpha);
 }
 
 void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 const& cameraToWorld,
                                     GMANColor const& background, GMANOptions::RasterInfo const& raster, int width,
-                                    int xsamples, int ysamples, int py, gman::IndirectPass const* indirectPass,
-                                    GMANRayOccluder const& shadingOccluder, GMANAreaLights const& areaLights,
-                                    gman::Real cutoff) const {
+                                    int xsamples, int ysamples, int py, GMANSampleBuffer& sampleBuffer,
+                                    gman::IndirectPass const* indirectPass, GMANRayOccluder const& shadingOccluder,
+                                    GMANAreaLights const& areaLights, gman::Real cutoff) const {
   for (auto px = 0; px < width; px++) {
     for (auto subY = 0; subY < ysamples; subY++) {
       for (auto subX = 0; subX < xsamples; subX++) {
@@ -669,8 +668,8 @@ void GMANRaytraceRenderer::shadeRow(GMANViewingSystem* viewingSys, GMANMatrix4 c
         const auto rasterY = gman::sampleCentre(raster.rymin, sampleY, ysamples);
         auto areaSample =
             GMANAreaLightSample(areaLights, raster.rxmin * xsamples + sampleX, raster.rymin * ysamples + sampleY);
-        shadeSample(viewingSys, cameraToWorld, background, rasterX, rasterY, sampleX, sampleY, indirectPass,
-                    shadingOccluder, areaSample, cutoff);
+        shadeSample(viewingSys, cameraToWorld, background, rasterX, rasterY, sampleX, sampleY, sampleBuffer,
+                    indirectPass, shadingOccluder, areaSample, cutoff);
       }
     }
   }
@@ -869,7 +868,9 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   // at construction. shadeSample composites the same colour under
   // whatever transmission remains after the layers of a sample.
   const auto background = frameBuffer->getPixel(0, 0);
-  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
+  auto sampleBuffer = GMANSampleBuffer(width, height, xsamples, ysamples, background);
+  depths.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), RI_INFINITY);
+  depthWidth = width;
 
   auto const& cameraToWorld = options.getCameraToWorld();
 
@@ -878,7 +879,7 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
 
   auto const shadeRowAt = [&](int row, int worker) {
     rowWorker[static_cast<std::size_t>(row)] = worker;
-    shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, indirectPass,
+    shadeRow(viewingSys, cameraToWorld, background, raster, width, xsamples, ysamples, row, sampleBuffer, indirectPass,
              shadingOccluder, areaLights, cutoff);
   };
   if (gman::progressRequested(options)) {
@@ -889,7 +890,13 @@ void GMANRaytraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* frame
   }
 
   auto const& pf = options.getPixelFilter();
-  sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
+  sampleBuffer.resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
+  auto depth = depths.begin();
+  for (auto py = 0; py < height; ++py) {
+    for (auto px = 0; px < width; ++px) {
+      *depth++ = sampleBuffer.getResolvedDepth(px, py);
+    }
+  }
 }
 
 void GMANRaytraceRenderer::setWorkers(int workers) { requestedWorkers = workers; }

@@ -1324,7 +1324,9 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
           denoise ? kDenoiseAtrous : kDenoiseNone);
 
   const auto background = options.getBackground();
-  sampleBuffer = std::make_unique<GMANSampleBuffer>(width, height, xsamples, ysamples, background);
+  auto sampleBuffer = GMANSampleBuffer(width, height, xsamples, ysamples, background);
+  depths.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), RI_INFINITY);
+  depthWidth = width;
   auto albedoSamples = std::unique_ptr<GMANSampleBuffer>();
   auto normalSamples = std::unique_ptr<GMANSampleBuffer>();
   if (denoise) {
@@ -1345,7 +1347,7 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
     auto const rowIndex = static_cast<std::size_t>(row);
     rowWorker[rowIndex] = worker;
     renderRow(bvh, emitters, scopes, viewingSys, cameraToWorld, raster, width, xsamples, ysamples, N, plan, background,
-              row, *sampleBuffer, guides, slotPaths, droppedPerRow[rowIndex], misEnabled, ambientPresent, sampleWidth);
+              row, sampleBuffer, guides, slotPaths, droppedPerRow[rowIndex], misEnabled, ambientPresent, sampleWidth);
   };
   if (gman::progressRequested(options)) {
     auto progress = gman::RowProgress("gmanpathtracer", "rows", height);
@@ -1371,13 +1373,20 @@ void GMANPathtraceRenderer::render(GMANWorld const& world, GMANFrameBuffer* fram
   }
 
   auto const& pf = options.getPixelFilter();
-  if (!denoise) {
-    sampleBuffer->resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
-    return;
+  if (denoise) {
+    guided = resolveGuided(frameBuffer, pf, sampleBuffer, *albedoSamples, *normalSamples, background);
+  } else {
+    sampleBuffer.resolve(frameBuffer, pf.filterfunc, pf.xwidth, pf.ywidth);
   }
-
-  guided = resolveGuided(frameBuffer, pf, *sampleBuffer, *albedoSamples, *normalSamples, background);
-  denoiseFrame(frameBuffer, atrousParameters(options));
+  auto depth = depths.begin();
+  for (auto py = 0; py < height; ++py) {
+    for (auto px = 0; px < width; ++px) {
+      *depth++ = sampleBuffer.getResolvedDepth(px, py);
+    }
+  }
+  if (denoise) {
+    denoiseFrame(frameBuffer, atrousParameters(options));
+  }
 }
 
 void GMANPathtraceRenderer::denoiseFrame(GMANFrameBuffer* frameBuffer, gman::AtrousParameters const& parameters) {

@@ -27,7 +27,9 @@
  * depth and antialiasing read the geometric hit each pixel's cell carries; a
  * repeat and a crop reproduce a render bit for bit; an unresolvable indirect
  * pass changes nothing but the log; and a non-finite escape drops its own
- * path without darkening the image by more than its own share.
+ * path without darkening the image by more than its own share; and one
+ * renderer over several frames gives the depths of the last frame it built
+ * samples for.
  */
 
 #include <cmath>
@@ -43,6 +45,7 @@
 
 #include "check.h"
 #include "gmanattributes.h"
+#include "gmanerror.h"
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
@@ -51,12 +54,15 @@
 #include "gmanparameterlist.h"
 #include "gmanpathtracerenderer.h"
 #include "gmanpoint.h"
+#include "gmanprimitivefactory.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
+#include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
+#include "maketransform.h"
 #include "pathtracerscene.h"
 #include "ri.h"
 #include "samplingstats.h"
@@ -68,6 +74,9 @@ GMANColor const kDefaultBackground(0.2f, 0.4f, 0.6f);
 
 constexpr int kFloorRes = 81;
 constexpr std::size_t kMinMeasuredPixels = 400;
+// The samples are jittered within their pixel, so the nearest hit of the
+// centre pixel lies a little behind the near point of a sphere.
+constexpr RtFloat kCentreTolerance = 0.1f;
 
 bool colorExactly(GMANColor const& a, GMANColor const& b) {
   return a.getRed() == b.getRed() && a.getGreen() == b.getGreen() && a.getBlue() == b.getBlue();
@@ -708,6 +717,66 @@ void checkDrops() {
         "drops: the log holds one warning naming the dropped count");
 }
 
+// Depth over several frames of one renderer: every frame shows a unit sphere
+// on the view axis, and the frames differ in size, so a depth read by the
+// width of another frame is wrong.
+RtFloat failingFilter(RtFloat /*x*/, RtFloat /*y*/, RtFloat /*xwidth*/, RtFloat /*ywidth*/) {
+  throw GMANError(RIE_BUG, RIE_SEVERE, "the pixel filter of the test fails");
+}
+
+void renderSphere(GMANPathtraceRenderer& renderer, GMANOptions& options, int width, int height, RtFloat centreZ) {
+  options.setFormat(width, height, 1.0f);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(width, height, squareScreenWindow(), identity, 90.0f, 0.5f, 50.0f);
+  auto place = GMANMatrix4();
+  place = place * gman::trans<RtFloat>(0.0f, 0.0f, centreZ);
+  auto attr = GMANAttributes();
+  auto builder = gman::WorldBuilder();
+  builder.add(renderer.getPrimitiveFactory()->getRSSphere(1.0f, -1.0f, 1.0f, 360.0f, GMANParameterList(), options, attr,
+                                                          makeTransform(place)));
+  auto frameBuffer = GMANFrameBuffer(width, height, options.getBackground());
+  const auto world = std::move(builder).freeze();
+  renderer.render(world, &frameBuffer, &viewingSys, options, attr);
+}
+
+bool frameThrows(GMANPathtraceRenderer& renderer, GMANOptions& options, int width, int height, RtFloat centreZ) {
+  try {
+    renderSphere(renderer, options, width, height, centreZ);
+  } catch (GMANError const&) {
+    return true;
+  }
+  return false;
+}
+
+void checkDepthOverFrames() {
+  auto renderer = GMANPathtraceRenderer();
+  check(renderer.getDepth(0, 0) == RI_INFINITY, "frames: before the first frame getDepth is RI_INFINITY");
+
+  auto options = GMANOptions();
+  options.setPixelSamples(1.0f, 1.0f);
+  options.setPathtracerSamples(kDefaultSamples);
+
+  renderSphere(renderer, options, 41, 41, 5.0f);
+  check(std::fabs(renderer.getDepth(20, 20) - 4.0f) <= kCentreTolerance, "frames: 41 by 41 pins the centre to 4");
+
+  renderSphere(renderer, options, 21, 11, 6.0f);
+  check(std::fabs(renderer.getDepth(10, 5) - 5.0f) <= kCentreTolerance, "frames: 21 by 11 pins the centre to 5");
+  check(renderer.getDepth(20, 10) == RI_INFINITY, "frames: 21 by 11 pins the last corner to RI_INFINITY");
+
+  renderSphere(renderer, options, 61, 81, 7.0f);
+  check(std::fabs(renderer.getDepth(30, 40) - 6.0f) <= kCentreTolerance, "frames: 61 by 81 pins the centre to 6");
+
+  options.setPixelSamples(16.0f, 16.0f);
+  check(frameThrows(renderer, options, 1100, 1000, 5.0f), "frames: a frame over the sample limit throws");
+  check(std::fabs(renderer.getDepth(30, 40) - 6.0f) <= kCentreTolerance,
+        "frames: a refused frame leaves the depths of the frame before it");
+
+  options.setPixelSamples(1.0f, 1.0f);
+  options.setPixelFilter(failingFilter, 1.0f, 1.0f);
+  check(frameThrows(renderer, options, 61, 81, 7.0f), "frames: a failing pixel filter fails the frame");
+  check(renderer.getDepth(30, 40) == RI_INFINITY, "frames: a frame that fails in the resolve leaves RI_INFINITY");
+}
+
 } // namespace
 
 int main() {
@@ -722,6 +791,7 @@ int main() {
   checkCrop();
   checkNoIndirectPass();
   checkDrops();
+  checkDepthOverFrames();
 
   return checkSummary("the path tracer's own frame: escape, environment, coverage, a capped camera path, depth, "
                       "antialiasing, repeat, crop, an unresolvable indirect pass and non-finite drops each hold "

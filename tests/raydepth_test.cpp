@@ -27,6 +27,8 @@
  * the sphere's small angular radius, pins RI_INFINITY. Two overlapping
  * spheres on the axis pin the nearer one's own hit, not merely a hit.
  * An off-axis sample pins the hit point's z, which is not its ray's t.
+ * One renderer over several frames answers for the last frame it built
+ * samples for.
  *
  * Built from the plugin's own sources, as raysphere_test.cpp is: the
  * viewing system is built directly, as cameraray_test.cpp does, rather
@@ -38,6 +40,7 @@
 
 #include "check.h"
 #include "gmanattributes.h"
+#include "gmanerror.h"
 #include "gmanframebuffer.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
@@ -159,6 +162,63 @@ void testOffAxisDepthIsCameraSpaceZ() {
         "depth: an off-axis sample pins getDepth to the hit point's camera-space z, not the ray's t");
 }
 
+// ---- one renderer over several frames ----
+// Every frame shows a unit sphere on the view axis, and the frames differ in
+// size, so a depth read by the width of another frame is wrong.
+
+RtFloat failingFilter(RtFloat /*x*/, RtFloat /*y*/, RtFloat /*xwidth*/, RtFloat /*ywidth*/) {
+  throw GMANError(RIE_BUG, RIE_SEVERE, "the pixel filter of the test fails");
+}
+
+void renderSphere(GMANRaytraceRenderer& renderer, GMANOptions& options, int width, int height, RtFloat centreZ) {
+  options.setFormat(width, height, 1.0);
+  const auto identity = GMANMatrix4();
+  auto viewingSys = gman::VSPerspective(width, height, squareScreenWindow(), identity, 90.0, 0.5, 50.0);
+  auto builder = gman::WorldBuilder();
+  auto attr = GMANAttributes();
+  addSphereAt(renderer, builder, options, attr, centreZ);
+  auto frameBuffer = GMANFrameBuffer(width, height, options.getBackground());
+  const auto world = std::move(builder).freeze();
+  renderer.render(world, &frameBuffer, &viewingSys, options, attr);
+}
+
+bool frameThrows(GMANRaytraceRenderer& renderer, GMANOptions& options, int width, int height, RtFloat centreZ) {
+  try {
+    renderSphere(renderer, options, width, height, centreZ);
+  } catch (GMANError const&) {
+    return true;
+  }
+  return false;
+}
+
+void testDepthOverFrames() {
+  auto renderer = GMANRaytraceRenderer();
+  check(renderer.getDepth(0, 0) == RI_INFINITY, "frames: before the first frame getDepth is RI_INFINITY");
+
+  auto options = GMANOptions();
+  options.setPixelSamples(1.0, 1.0);
+
+  renderSphere(renderer, options, 41, 41, 5.0);
+  check(std::fabs(renderer.getDepth(20, 20) - 4.0f) <= kTolerance, "frames: 41 by 41 pins the centre to 4");
+
+  renderSphere(renderer, options, 21, 11, 6.0);
+  check(std::fabs(renderer.getDepth(10, 5) - 5.0f) <= kTolerance, "frames: 21 by 11 pins the centre to 5");
+  check(renderer.getDepth(20, 10) == RI_INFINITY, "frames: 21 by 11 pins the last corner to RI_INFINITY");
+
+  renderSphere(renderer, options, 61, 81, 7.0);
+  check(std::fabs(renderer.getDepth(30, 40) - 6.0f) <= kTolerance, "frames: 61 by 81 pins the centre to 6");
+
+  options.setPixelSamples(16.0, 16.0);
+  check(frameThrows(renderer, options, 1100, 1000, 5.0), "frames: a frame over the sample limit throws");
+  check(std::fabs(renderer.getDepth(30, 40) - 6.0f) <= kTolerance,
+        "frames: a refused frame leaves the depths of the frame before it");
+
+  options.setPixelSamples(1.0, 1.0);
+  options.setPixelFilter(failingFilter, 1.0, 1.0);
+  check(frameThrows(renderer, options, 61, 81, 7.0), "frames: a failing pixel filter fails the frame");
+  check(renderer.getDepth(30, 40) == RI_INFINITY, "frames: a frame that fails in the resolve leaves RI_INFINITY");
+}
+
 } // namespace
 
 int main() {
@@ -200,6 +260,7 @@ int main() {
 
   testNearerOverlappingSphereWins();
   testOffAxisDepthIsCameraSpaceZ();
+  testDepthOverFrames();
 
   return checkSummary("GMANRaytraceRenderer::getDepth pins camera-space z at a hit and RI_INFINITY at a miss");
 }
