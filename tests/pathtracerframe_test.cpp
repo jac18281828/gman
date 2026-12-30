@@ -26,7 +26,7 @@
  * alpha by Os; a camera path capped by pass-throughs alone reads opaque;
  * depth and antialiasing read the geometric hit each pixel's cell carries; a
  * repeat and a crop reproduce a render bit for bit; an unresolvable indirect
- * pass changes nothing but the log; and a non-finite escape drops its own
+ * pass changes nothing but the log; a non-finite escape drops its own
  * path without darkening the image by more than its own share; and one
  * renderer over several frames gives the depths of the last frame it built
  * samples for.
@@ -49,6 +49,7 @@
 #include "gmanframebuffer.h"
 #include "gmanlightsourcemgr.h"
 #include "gmanlog.h"
+#include "gmanmatrix4.h"
 #include "gmanoptions.h"
 #include "gmanowned.h"
 #include "gmanparameterlist.h"
@@ -58,7 +59,6 @@
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanraysphere.h"
-#include "gmantransform.h"
 #include "gmanvector.h"
 #include "gmanvsperspective.h"
 #include "gmanworld.h"
@@ -794,6 +794,6 @@ int main() {
   checkDepthOverFrames();
 
   return checkSummary("the path tracer's own frame: escape, environment, coverage, a capped camera path, depth, "
-                      "antialiasing, repeat, crop, an unresolvable indirect pass and non-finite drops each hold "
-                      "their own invariant");
+                      "antialiasing, repeat, crop, an unresolvable indirect pass, non-finite drops and depth over "
+                      "several frames each hold their own invariant");
 }

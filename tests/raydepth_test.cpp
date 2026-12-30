@@ -203,6 +203,7 @@ void testDepthOverFrames() {
 
   renderSphere(renderer, options, 21, 11, 6.0);
   check(std::fabs(renderer.getDepth(10, 5) - 5.0f) <= kTolerance, "frames: 21 by 11 pins the centre to 5");
+  check(renderer.getDepth(11, 5) < 6.0f, "frames: 21 by 11 covers the pixel right of the centre");
   check(renderer.getDepth(20, 10) == RI_INFINITY, "frames: 21 by 11 pins the last corner to RI_INFINITY");
 
   renderSphere(renderer, options, 61, 81, 7.0);
