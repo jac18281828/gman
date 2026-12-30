@@ -31,15 +31,15 @@
                       * transitively the way libc++ does */
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <ios>
 #include <istream>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
-#include <sstream>
+#include <streambuf>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 #include <utility>
@@ -63,6 +63,7 @@
 namespace {
 
 constexpr std::size_t RgbComponents = 3;
+constexpr auto RibBufferBytes = std::size_t{1} << 16;
 
 namespace fs = std::filesystem;
 
@@ -280,6 +281,72 @@ std::string contradiction(Declaration const& declaration, LiteralKind literal, s
   }
   return {};
 }
+
+struct CloseGzip {
+  void operator()(gzFile file) const { gzclose(file); }
+};
+
+// The bytes of a RIB file, plain or gzip'd: zlib passes a plain file through.
+// A failed read throws, so that it cannot pass for the end of the file.
+class RibBuffer : public std::streambuf {
+public:
+  explicit RibBuffer(std::string const& ribPath)
+      : path(ribPath), file(gzopen(ribPath.c_str(), "rb")), buffer(RibBufferBytes) {
+    if (!file) {
+      throw GMANError(RIE_NOFILE, RIE_ERROR, std::format("GMANRIBParse: cannot open \"{}\"", path).c_str());
+    }
+  }
+
+protected:
+  // No room is kept for putback: the tokenizer puts back only the character it
+  // has just read, which is still in the buffer.
+  int_type underflow() override {
+    auto const count = gzread(file.get(), buffer.data(), static_cast<unsigned>(buffer.size()));
+    if (count > 0) {
+      setg(buffer.data(), buffer.data(), buffer.data() + count);
+      return traits_type::to_int_type(buffer.front());
+    }
+    // zlib keeps an error that came with bytes, so the bytes before a fault
+    // are read before the fault is reported.
+    auto status = Z_OK;
+    auto const* const message = gzerror(file.get(), &status);
+    if (count < 0 || status != Z_OK) {
+      throw readError(message);
+    }
+    return traits_type::eof();
+  }
+
+private:
+  GMANError readError(std::string_view reason) const {
+    // zlib puts the path before most of its messages.
+    auto const prefix = path + ": ";
+    if (reason.starts_with(prefix)) {
+      reason.remove_prefix(prefix.size());
+    }
+    auto const message = std::format("GMANRIBParse: cannot read \"{}\": {}", path, reason);
+    return GMANError(RIE_BADFILE, RIE_ERROR, message.c_str());
+  }
+
+  std::string path;
+  std::unique_ptr<std::remove_pointer_t<gzFile>, CloseGzip> file;
+  std::vector<char> buffer;
+};
+
+// A stream over a RibBuffer of its own. Construction reads the first buffer,
+// so a path that opens and cannot be read, as a directory does, fails there. A
+// failed read leaves the stream as the GMANError that the buffer throws.
+class RibStream : public std::istream {
+public:
+  explicit RibStream(std::string const& path) : std::istream(nullptr), bytes(path) {
+    rdbuf(&bytes);
+    // badbit alone: eofbit and failbit mark the true end of the file.
+    exceptions(std::ios::badbit);
+    static_cast<void>(bytes.sgetc());
+  }
+
+private:
+  RibBuffer bytes;
+};
 
 } // namespace
 
@@ -2157,58 +2224,7 @@ const GMANToken& GMANRIBParse::peekToken() {
 }
 
 std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& path) {
-  auto probe = std::ifstream(path, std::ios::binary);
-  if (!probe) {
-    auto error = GMANError(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open \"" + path + "\"").c_str());
-    throw error;
-  }
-  unsigned char magic[2] = {0, 0};
-  probe.read(reinterpret_cast<char*>(magic), 2);
-  probe.close();
-
-  const auto isGzip = (magic[0] == 0x1f) && (magic[1] == 0x8b);
-  if (!isGzip) {
-    return std::make_unique<std::ifstream>(path, std::ios::binary);
-  }
-
-  auto gz = gzopen(path.c_str(), "rb");
-  if (gz == nullptr) {
-    auto error = GMANError(RIE_NOFILE, RIE_ERROR, ("GMANRIBParse: cannot open gzip archive \"" + path + "\"").c_str());
-    throw error;
-  }
-
-  /* The whole archive is decompressed into memory, so a small file with a
-   * large expansion ratio would otherwise dictate how much this process
-   * allocates. The cap bounds that: RIB is text, and the largest fixture
-   * here (bikeData.rib.gz, ~5,300 lines) expands to well under a megabyte. */
-  const auto maxDecompressed = static_cast<std::string::size_type>(512u * 1024u * 1024u);
-
-  auto decompressed = std::string();
-  char chunk[65536];
-  auto bytesRead = 0;
-  while ((bytesRead = gzread(gz, chunk, sizeof(chunk))) > 0) {
-    if (decompressed.size() + static_cast<std::string::size_type>(bytesRead) > maxDecompressed) {
-      gzclose(gz);
-      auto error = GMANError(RIE_BADFILE, RIE_ERROR,
-                             ("GMANRIBParse: gzip archive \"" + path + "\" exceeds the decompression limit").c_str());
-      throw error;
-    }
-    decompressed.append(chunk, static_cast<std::string::size_type>(bytesRead));
-  }
-
-  auto gzErrNum = Z_OK;
-  auto const* gzErrStr = gzerror(gz, &gzErrNum);
-  const auto hadError = (bytesRead < 0) || (gzErrNum != Z_OK);
-  auto errMsg = hadError && gzErrStr != nullptr ? std::string(gzErrStr) : std::string();
-  gzclose(gz);
-
-  if (hadError) {
-    auto error = GMANError(RIE_BADFILE, RIE_ERROR,
-                           ("GMANRIBParse: gzip decompression failed for \"" + path + "\": " + errMsg).c_str());
-    throw error;
-  }
-
-  return std::make_unique<std::istringstream>(decompressed);
+  return std::make_unique<RibStream>(path);
 }
 
 std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {

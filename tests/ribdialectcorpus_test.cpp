@@ -60,11 +60,9 @@ int main(int argc, char* argv[]) {
   // partway through the archive's ~5,300 lines. The whole archive parses
   // and gman reaches exit 0.
   //
-  // bike.rib reads bikeData.rib.gz. openRibStream decompresses the archive
-  // whole before parsing begins, so reaching any token inside it exercises
-  // all of step 6; TransformBegin is the archive's first request and appears
-  // nowhere in bike.rib itself, which is what makes it evidence rather than
-  // coincidence.
+  // bike.rib reads bikeData.rib.gz. TransformBegin is the archive's first
+  // request and appears nowhere in bike.rib itself, so reaching it shows that
+  // the archive decompresses.
   //
   // getRSPatch wires Patch (bilinear and bicubic) to createParametric, so
   // all 5,216 bicubic Patch requests in bikeData.rib.gz reach a working

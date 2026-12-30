@@ -506,6 +506,19 @@ set_tests_properties(gzip PROPERTIES
   ENVIRONMENT "${GMAN_PHASE2_ENV}"
   LABELS integration)
 
+add_executable(gman_scenesource scenesource_test.cpp)
+target_link_libraries(gman_scenesource PRIVATE gman)
+
+set(GMAN_SCENESOURCE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/scenesource-run")
+file(MAKE_DIRECTORY "${GMAN_SCENESOURCE_WORKDIR}")
+
+add_test(NAME scenesource
+  COMMAND gman_scenesource $<TARGET_FILE:gman_cli>
+  WORKING_DIRECTORY "${GMAN_SCENESOURCE_WORKDIR}")
+set_tests_properties(scenesource PROPERTIES
+  ENVIRONMENT "${GMAN_PHASE2_ENV}"
+  LABELS integration)
+
 add_executable(gman_logfilename logfilename_test.cpp)
 target_link_libraries(gman_logfilename PRIVATE gman)
 

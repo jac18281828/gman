@@ -79,9 +79,7 @@ private:
   GMANRenderMan& renderMan;
 
   // the token stream currently being read -- the top-level RIB file or,
-  // while inside ReadArchive, the archive. Gzip'd sources are transparently
-  // decompressed into an in-memory stream by openRibStream, so this is an
-  // istream rather than an ifstream.
+  // while inside ReadArchive, the archive
   std::unique_ptr<std::istream> ribStream;
 
   // the top-level RIB as gman was given it, named in every error raised while
@@ -230,8 +228,10 @@ private:
   // leaves it
   void parseStatements();
 
-  // opens path, transparently decompressing it first if it is gzip'd
-  // (detected by magic bytes, not by extension)
+  // opens path once and reads it as a stream, decompressing it on the way if it
+  // is gzip'd (detected by magic bytes, not by extension). Throws GMANError
+  // RIE_NOFILE for a path that cannot be opened and RIE_BADFILE for one that
+  // cannot be read, as the stream does at a later fault.
   static std::unique_ptr<std::istream> openRibStream(const std::string& path);
 
   // an unrecognized keyword: warn once per name, then consume its arguments

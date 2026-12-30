@@ -290,8 +290,7 @@ public:
 
   ~GMANRIBTokenize(); // default destructor
 
-  // ribFile is any character stream, not necessarily a file -- ReadArchive
-  // and gzip decompression both feed this from an in-memory stream.
+  // ribFile is any character stream, not necessarily a file.
   // Each token carries the line of its first character, counting every
   // newline in comments, strings and backslash continuations.
   const GMANToken getNext(std::istream& ribFile);
