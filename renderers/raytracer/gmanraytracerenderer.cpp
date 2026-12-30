@@ -58,6 +58,7 @@
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
 #include "gmanrayoffset.h"
+#include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
 #include "gmanraytracerenderer.h"
 #include "gmanreal.h"
@@ -530,21 +531,30 @@ GMANColor GMANRayTracer::lightAlong(gman::SurfacePoint const& point, GMANVector 
   }
   const auto start = gman::shadowStart(point, wi);
   const auto origin = gman::offsetOrigin(start.origin, point.Ng, wi, point.surfaceMagnitude);
-  auto nearBound = gman::Real{RI_EPSILON};
-  for (auto met = 0; met < gman::kMaxCompositeLayers; ++met) {
-    auto hit = GMANHit();
-    if (!emitter.shape->intersect(GMANRay(origin, wi, nearBound, RI_INFINITY), hit)) {
-      break;
+  // The intersection of a mesh gives one face at a distance, and of two coincident faces only one emits toward point,
+  // so each face of a mesh is met on its own.
+  auto const& shape = *emitter.shape;
+  auto const* const mesh = dynamic_cast<GMANRayPolygonMesh const*>(&shape);
+  const auto parts = mesh != nullptr ? mesh->getFaceCount() : std::size_t{1};
+  auto met = 0;
+  for (auto part = std::size_t{0}; part < parts; ++part) {
+    GMANRayPrimitive const& surface = mesh != nullptr ? mesh->getFace(part) : shape;
+    auto nearBound = gman::Real{RI_EPSILON};
+    for (; met < gman::kMaxCompositeLayers; ++met) {
+      auto hit = GMANHit();
+      if (!surface.intersect(GMANRay(origin, wi, nearBound, RI_INFINITY), hit)) {
+        break;
+      }
+      // The origin stays and the near bound passes this point, so no point is met twice.
+      nearBound = std::nextafter(hit.t, RI_INFINITY);
+      const auto normal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
+      const auto emitterPdf = gman::lightSolidAnglePdf(emitter, point.P, hit.point, normal);
+      if (!(emitterPdf > gman::Real{0})) {
+        continue;
+      }
+      const auto shadow = walkToArea(point, wi, clearedTarget(emitter, point.P, hit), false);
+      sum = sum + radiance * shadow.v * gman::powerHeuristic(pdf, emitterPdf);
     }
-    // The origin stays and the near bound passes this point, so no point is met twice.
-    nearBound = std::nextafter(hit.t, RI_INFINITY);
-    const auto normal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
-    const auto emitterPdf = gman::lightSolidAnglePdf(emitter, point.P, hit.point, normal);
-    if (!(emitterPdf > gman::Real{0})) {
-      continue;
-    }
-    const auto shadow = walkToArea(point, wi, clearedTarget(emitter, point.P, hit), false);
-    sum = sum + radiance * shadow.v * gman::powerHeuristic(pdf, emitterPdf);
   }
   return sum;
 }

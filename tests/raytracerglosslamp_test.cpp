@@ -24,9 +24,9 @@
  * the mean of the quadrature of the view's eval over each emitter, with little
  * noise: a coat over a matte base and a ggx lobe under a disk, the coat behind
  * a sheet of half opacity, under two disks and under a half-clear sphere that
- * emits inward, and a ggx lobe far from a wide disk and a wide square. A coat
- * on the inner face of the emitter it lies on reads that emitter's radiance
- * alone.
+ * emits inward, and a ggx lobe far from a wide disk, a wide square and a square
+ * of two coincident faces that emit to opposite sides. A coat on the inner face
+ * of the emitter it lies on reads that emitter's radiance alone.
  */
 
 #include <cmath>
@@ -172,13 +172,19 @@ gman::Owned<GMANRaySphere> shellAt(double x, double y, double z, double radius, 
   return sphere;
 }
 
-gman::Owned<GMANRayPolygonMesh> farSquare() {
+// A square lamp that faces the receiver, behind a face of the same corners that emits away from it where twoSided.
+gman::Owned<GMANRayPolygonMesh> farSquare(bool twoSided) {
   const auto corner = [](double x, double y) {
     return pt(kFarLampX + kFarHalf * x, kFarLampY + kFarHalf * y, kFarLampZ + kFarTilt * kFarHalf * x);
   };
+  const auto face = [](std::vector<GMANPoint> const& loop) {
+    return gman::make<GMANRayPolygon>(loop, GMANParameterList());
+  };
   auto faces = std::vector<gman::Owned<GMANRayPolygon>>();
-  faces.push_back(gman::make<GMANRayPolygon>(
-      std::vector<GMANPoint>{corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)}, GMANParameterList()));
+  if (twoSided) {
+    faces.push_back(face({corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)}));
+  }
+  faces.push_back(face({corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)}));
   auto mesh = gman::make<GMANRayPolygonMesh>(std::move(faces));
   mesh->setAppearance(emitting(1.0));
   return mesh;
@@ -368,12 +374,14 @@ void checkShell() {
   }
 }
 
-void checkFar(std::string const& what, bool square, double noiseBound) {
+enum class Lamp { disk, square, twoSidedSquare };
+
+void checkFar(std::string const& what, Lamp lamp, double noiseBound) {
   auto builder = receiverAt(kFarZ, Surface::sharpGgx);
-  if (square) {
-    builder.add(farSquare());
-  } else {
+  if (lamp == Lamp::disk) {
     builder.add(diskAt(kFarLampX, kFarLampY, kFarLampZ, kFarHalf, emitting(1.0)));
+  } else {
+    builder.add(farSquare(lamp == Lamp::twoSidedSquare));
   }
   auto toLamp = vec(kFarLampX, kFarLampY, kFarLampZ - kFarZ);
   toLamp = gman::normalized(toLamp).value_or(toLamp);
@@ -383,7 +391,7 @@ void checkFar(std::string const& what, bool square, double noiseBound) {
   check(stage.hasHit(), what + ": setup, the ray hits the receiver");
   if (stage.hasHit()) {
     const auto expected =
-        square ? squareIntegral(stage) : diskIntegral(stage, kFarLampX, kFarLampY, kFarLampZ, kFarHalf);
+        lamp == Lamp::disk ? diskIntegral(stage, kFarLampX, kFarLampY, kFarLampZ, kFarHalf) : squareIntegral(stage);
     checkReadings(what, stage, expected, 0.01, noiseBound);
   }
 }
@@ -418,8 +426,9 @@ int main() {
   checkSheet();
   checkTwoDisks();
   checkShell();
-  checkFar("a ggx lobe far from a disk", false, 0.2);
-  checkFar("a ggx lobe far from a square", true, 0.25);
+  checkFar("a ggx lobe far from a disk", Lamp::disk, 0.2);
+  checkFar("a ggx lobe far from a square", Lamp::square, 0.25);
+  checkFar("a ggx lobe far from a two-sided square", Lamp::twoSidedSquare, 0.25);
   checkInnerFace();
   return checkSummary("raytracerglosslamp: a glossy surface under an area light keeps its mean with little noise");
 }
