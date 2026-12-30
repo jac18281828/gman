@@ -28,9 +28,9 @@
  * GMANRenderManImpl directly, an Imager after RiWorldBegin throws nothing,
  * reaches the handler once with the same report and leaves the options
  * without an imager, and a table of requests, each in its blocks, holds every
- * wording. gman ends a file that has no WorldBegin and asks for no map with one
- * closing line naming it as given, and exits 0; -q hides the line, and a file
- * that fails gets none.
+ * wording. gman ends a file that holds no WorldBegin and no map request with
+ * one closing line naming it as given, and exits 0; -q hides the line, and a
+ * file that fails gets none.
  */
 
 #include <cstdio>
@@ -133,7 +133,7 @@ void checkRenderManIgnoresImager() {
   RtColor background = {1.0f, 1.0f, 1.0f};
   RtToken tokens[1] = {"color background"};
   RtPointer parms[1] = {background};
-  bool threw = false;
+  auto threw = false;
   try {
     impl.RiImagerV("background", 1, tokens, parms);
   } catch (...) {
@@ -234,7 +234,7 @@ void checkOutOfPlace(OutOfPlace const& outOfPlace) {
 
   recorded.clear();
   impl.RiErrorHandler(recordingErrorHandler);
-  bool threw = false;
+  auto threw = false;
   try {
     outOfPlace.request(impl);
   } catch (GMANError const& error) {
@@ -243,7 +243,7 @@ void checkOutOfPlace(OutOfPlace const& outOfPlace) {
   }
   impl.RiErrorHandler(RiErrorPrint);
 
-  std::string const label = std::string("blocks open: ") + outOfPlace.blocks + ": " + outOfPlace.message;
+  auto const label = std::string("blocks open: ") + outOfPlace.blocks + ": " + outOfPlace.message;
   check(threw == outOfPlace.stops, label + " (stops the file or returns)");
   check(recorded.size() == 1 && recorded.front().code == RIE_ILLSTATE && recorded.front().severity == RIE_WARNING &&
             recorded.front().message == outOfPlace.message,
@@ -275,9 +275,9 @@ void checkMapRun(std::string const& gman, std::string const& renderer, std::stri
 }
 
 void checkClosingLines(std::string const& gman, std::string const& renderer, std::string const& ribDir) {
-  std::string const asset = ribDir + "/archive/child.rib";
-  std::string const scene = ribDir + "/outofmode_control.rib";
-  std::string const options = ribDir + "/hider.rib";
+  auto const asset = ribDir + "/archive/child.rib";
+  auto const scene = ribDir + "/outofmode_control.rib";
+  auto const options = ribDir + "/hider.rib";
 
   std::remove("outofmode_control.tif");
   auto const several = runGman(gman, {"-r", renderer, asset, scene, options});
@@ -331,5 +331,5 @@ int main(int argc, char* argv[]) {
   }
   checkClosingLines(gman, renderer, ribDir);
 
-  return checkSummary("a request out of place is named, and a file that makes no picture says so");
+  return checkSummary("gman names a request out of place and says when a file makes no picture");
 }
