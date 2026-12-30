@@ -107,8 +107,8 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - **The desync convention.** A request fixture is the request under test, then
   a `Sphere`, so a mis-counted parameter list fails the next parse.
 - Record a third-party RIB's source, commit and license in `tests/rib/README`.
-- `gmanribtokenize.cpp` and `gmanribparse.cpp` define the supported requests, and `doc/ri.md` lists
-  them. A change to what gman does with a request updates its row in the same pull request.
+- A change to what gman does with a RenderMan request updates its row in `doc/ri.md` in the same pull
+  request.
 - Model a shader on `shaders/matte/matte.cpp`, and read its parameters through
   `gmanshaderparams.h`. `gmansurfaceshader.h` documents each override.
 
