@@ -316,7 +316,8 @@ private:
  * reflectance or transmittance count other than the mesh's element count, on a
  * channel of either outside [0, 1], on a sample count that is not a perfect
  * square with an even root or on light that is not finite, found as unshot power
- * above the stop that no side holds.
+ * above the stop that no side holds or, in the finish, as a brightest side's
+ * light that is not finite.
  */
 class GMANRadiositySolver {
 public:

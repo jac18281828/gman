@@ -363,10 +363,13 @@ gman::WideReal initializeUnshot(std::vector<GMANColor> const& reflectance, std::
   return directPower;
 }
 
+GMANError lightNotFinite() { return GMANError(RIE_MATH, RIE_ERROR, "the light is not finite"); }
+
 // The unshot power over which each side shoots again once the solve has converged: kBounceShare of its
 // light, the largest channel of its H_d, glow and H_ind together, times its area. Light under Real's
 // epsilon times the brightest side's counts as that much. Light that leaks into a sealed shape is that
-// faint, and would take thousands of shots.
+// faint, and would take thousands of shots. GMANError where the brightest side's light is not finite,
+// which would leave every side under its power.
 std::vector<gman::WideReal> leastPowers(GMANRadiositySolution const& solution) {
   auto light = std::vector<gman::WideReal>(2 * solution.getElementCount());
   for (auto side = std::size_t{0}; side < light.size(); ++side) {
@@ -375,7 +378,11 @@ std::vector<gman::WideReal> leastPowers(GMANRadiositySolution const& solution) {
     light[side] = maxChannel(solution.getDirect(element, face) + solution.getGlow(element, face) +
                              solution.getIndirect(element, face));
   }
-  const auto faintest = std::numeric_limits<gman::Real>::epsilon() * std::ranges::max(light);
+  const auto brightest = std::ranges::max(light);
+  if (!std::isfinite(brightest)) {
+    throw lightNotFinite();
+  }
+  const auto faintest = std::numeric_limits<gman::Real>::epsilon() * brightest;
 
   auto powers = std::vector<gman::WideReal>(light.size());
   for (auto side = std::size_t{0}; side < light.size(); ++side) {
@@ -1148,7 +1155,7 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
 
     // Unshot power above the stop belongs to some side unless it is not finite.
     if (round.sides.empty()) {
-      throw GMANError(RIE_MATH, RIE_ERROR, "the light is not finite");
+      throw lightNotFinite();
     }
     fire(round);
   }

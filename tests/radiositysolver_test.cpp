@@ -297,6 +297,11 @@ constexpr gman::WideReal kDimTolerance = 0.03;
 // light to send.
 constexpr std::size_t kDimShotLimit = 800;
 
+// The reflectance of a dim cube by the card whose sides' limits rise while the finish runs, and more shots than
+// it takes, fewer than it takes against the limits of the finish's start.
+constexpr double kRisingLimitReflectance = 0.9;
+constexpr std::size_t kRisingLimitShots = 160;
+
 // ---- Light that grows ----
 
 // Two cubes, one in the other, whose faces reflect and transmit this share each, and the shots of the cap on
@@ -304,6 +309,11 @@ constexpr std::size_t kDimShotLimit = 800;
 constexpr double kGrowingShare = 0.8;
 constexpr std::size_t kGrowingElements = 13;
 constexpr std::size_t kGrowingShots = 1664;
+
+// The share and the intensity of those cubes' light that take their faces' light past a Real's range before the
+// shot cap, the card's direct light staying within it.
+constexpr double kOverflowShare = 1.0;
+constexpr double kOverflowIntensity = 1e30;
 
 // ---- Light that leaks into a sealed shape ----
 
@@ -1756,21 +1766,21 @@ void testClosedBox() {
         "closed box of 6 elements: the sum of A_i H_ind is rho / (1 - rho) of that of A_i H_d");
 }
 
-// The first count elements of total reflecting kRoundReflectance, the rest kBrightReflectance.
-std::vector<GMANColor> dimAndBright(std::size_t count, std::size_t total) {
+// The first count elements of total reflecting dim, the rest kBrightReflectance.
+std::vector<GMANColor> dimAndBright(std::size_t count, std::size_t total, double dim = kRoundReflectance) {
   auto reflectance = uniformReflectance(total, kBrightReflectance);
-  std::ranges::copy(uniformReflectance(count, kRoundReflectance), reflectance.begin());
+  std::ranges::copy(uniformReflectance(count, dim), reflectance.begin());
   return reflectance;
 }
 
 // The dim cube, one element a face, before a card lit on the side turned away from it.
-LoggedSolve solveBesideCard(std::chrono::duration<gman::WideReal> heartbeat) {
+LoggedSolve solveBesideCard(std::chrono::duration<gman::WideReal> heartbeat, double reflectance = kRoundReflectance) {
   const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
   const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
   auto builder = gman::WorldBuilder();
   addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
   builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + kBrightDistance - 1), opaqueAppearance({&bright})));
-  return solveLogged(std::move(builder), kOneElementEdge, dimAndBright(kBoxElements, kBoxElements + 1),
+  return solveLogged(std::move(builder), kOneElementEdge, dimAndBright(kBoxElements, kBoxElements + 1, reflectance),
                      uniformReflectance(kBoxElements + 1, 0.0), heartbeat);
 }
 
@@ -1800,6 +1810,11 @@ void testDimCubes() {
   check(relativeError(byCube, loneFine) < kDimTolerance,
         "dim cube: a bright cube beside it leaves its H_ind as it was");
   check(cube.solution.getShotCount() < kDimShotLimit, "dim cube: only the sides over their own least shoot again");
+
+  const auto rising = solveBesideCard(kQuietHeartbeat, kRisingLimitReflectance);
+  report("dim cube of rising limits", rising.solution);
+  check(rising.solution.getShotCount() < kRisingLimitShots,
+        "dim cube: each round of the finish takes its least from the light then");
 
   for (const auto workers : kIdentityWorkers) {
     check(solutionsBitwiseEqual(cube.solution, solveBesideCube(workers).solution),
@@ -1839,19 +1854,55 @@ void testDimSurfaceLines() {
         "dim surface lines: with no heartbeat due, the closing line alone reports the finish");
 }
 
-// Two cubes, one in the other, whose faces send on more than arrives, before a bright card: the card's light is
-// soon spent and the cubes' own grows for as long as it is shot.
-LoggedSolve solveGrowingCubes() {
-  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
-  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
+// Two cubes, one in the other, whose faces send on more than arrives, lit by light, before a card lit by bright:
+// the card's light is soon spent and the cubes' own grows for as long as it is shot.
+gman::WorldBuilder growingCubes(GMANLight const& light, GMANLight const& bright) {
   auto builder = gman::WorldBuilder();
   addCube(builder, kCubeEdge / 2, kSphereCentreZ, opaqueAppearance({&light}));
   addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
   builder.add(polygon(squareXY(-1, 1, -1, 1, kSphereCentreZ + kBrightDistance - 1), opaqueAppearance({&bright})));
-  auto transmittance = uniformReflectance(kGrowingElements, kGrowingShare);
+  return builder;
+}
+
+// The cubes pass share of their light on, the card none.
+std::vector<GMANColor> growingTransmittance(double share) {
+  auto transmittance = uniformReflectance(kGrowingElements, share);
   transmittance.back() = GMANColor();
-  return solveLogged(std::move(builder), kOneElementEdge, uniformReflectance(kGrowingElements, kGrowingShare),
-                     transmittance, kEveryTime);
+  return transmittance;
+}
+
+LoggedSolve solveGrowingCubes() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)), kBrightIntensity);
+  return solveLogged(growingCubes(light, bright), kOneElementEdge, uniformReflectance(kGrowingElements, kGrowingShare),
+                     growingTransmittance(kGrowingShare), kEveryTime);
+}
+
+// The message of the GMANError that a solve of builder's world throws, empty where it throws none.
+std::string solveError(gman::WorldBuilder builder, RtFloat maxEdge, std::vector<GMANColor> const& reflectance,
+                       std::vector<GMANColor> const& transmittance) {
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, maxEdge);
+  try {
+    solveSerial(mesh, occluder, reflectance, transmittance);
+  } catch (GMANError const& error) {
+    return error.getMessage();
+  }
+  return {};
+}
+
+void testGrowingLightOverflows() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), kOverflowIntensity);
+  const auto bright = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)(kSphereCentreZ + kBrightDistance)),
+                                 kOverflowIntensity * kBrightIntensity);
+  const auto message =
+      solveError(growingCubes(light, bright), kOneElementEdge, uniformReflectance(kGrowingElements, kOverflowShare),
+                 growingTransmittance(kOverflowShare));
+  check(message == "the light is not finite", "growing light: light that overflows in the finish throws GMANError");
 }
 
 void testGrowingCubesAtShotCap() {
@@ -2745,6 +2796,7 @@ int main() {
   testDimCubes();
   testDimSurfaceLines();
   testGrowingCubesAtShotCap();
+  testGrowingLightOverflows();
   testLeakIntoASealedCube();
   testLightNotFinite();
   testCardOutsideSphere();
