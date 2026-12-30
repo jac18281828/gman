@@ -1,7 +1,7 @@
 # RenderMan requests in GMAN
 
 This table lists every request of the RenderMan Interface, says what each one is for and shows how far
-gman 1.10.2 carries it out.
+gman carries it out.
 
 - **Parsed.** gman recognizes the request in a RIB file and reads its arguments. "C only" marks a
   function that has no RIB request.
