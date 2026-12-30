@@ -29,10 +29,9 @@
 
 namespace gman {
 
-// The z-buffer's own notice: it neither shades nor samples an
-// AreaLightSource-tagged primitive, so it draws the shape without its light.
-// Warns when count is nonzero; the message carries no number. rendererName
-// prefixes the message.
+// The z-buffer's own notice: it draws a shape under an AreaLightSource without
+// its light. Warns when count is nonzero; the message carries no number.
+// rendererName prefixes the message.
 GMAN_EXPORT void warnAreaLightPrimitivesIgnored(char const* rendererName, std::size_t count);
 
 } // namespace gman

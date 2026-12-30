@@ -105,12 +105,14 @@ struct CommandLine {
 // gman, whatever number of files and frames it reads.
 void testWarningOncePerProcess(std::string const& gman, std::string const& rendererFlag) {
   const auto lamp = std::string(kLampRib);
-  const auto plain = replaced(lamp, "AreaLightSource \"arealight\" 1 \"intensity\" [5]\n", "");
+  const auto areaLight = std::string("AreaLightSource \"arealight\" 1 \"intensity\" [5]\n");
+  const auto plain = replaced(lamp, areaLight, "");
   const auto lampFile = writeScene("lamp.rib", lamp);
   const auto plainFile = writeScene("plain.rib", plain);
   const auto twoFrames =
       writeScene("twoframes.rib", "FrameBegin 1\n" + lamp + "FrameEnd\nFrameBegin 2\n" + plain + "FrameEnd\n");
   const auto noShape = writeScene("noshape.rib", replaced(lamp, "Disk 0 0.5 360\n", "Polygon \"Cs\" [1 0 0]\n"));
+  const auto lampOff = writeScene("lampoff.rib", replaced(lamp, areaLight, areaLight + "Illuminate 1 0\n"));
   const auto badShader = writeScene("badshader.rib", replaced(lamp, "Surface \"matte\"", "Surface \"nosuchsurface\""));
 
   const auto commandLines = std::vector<CommandLine>{
@@ -120,6 +122,7 @@ void testWarningOncePerProcess(std::string const& gman, std::string const& rende
       {"lamp, lamp", {lampFile, lampFile}, 0, 1},
       {"two frames, the lamp in the first", {twoFrames}, 0, 1},
       {"a Polygon with no \"P\" under the area light", {noShape}, 0, 0},
+      {"the lamp switched off", {lampOff}, 0, 0},
       {"lamp with a missing surface shader, plain", {badShader, plainFile}, 1, 1},
   };
 
