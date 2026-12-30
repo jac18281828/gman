@@ -30,6 +30,7 @@
 #pragma once
 
 #include <stack>
+#include <string>
 #include <vector>
 
 #include "gmanattributes.h"
@@ -60,6 +61,7 @@ public:
   } CurrentState;
 
   struct CommandIdentity {
+    char const* name;
     int allowedBlocks;
 
     bool isAttribute;
@@ -123,7 +125,7 @@ protected:
   static CommandIdentity cmdTransformPoints;
   static CommandIdentity cmdPolygon;
   static CommandIdentity cmdGeneralPolygon;
-  static CommandIdentity cmdPointsPolygon;
+  static CommandIdentity cmdPointsPolygons;
   static CommandIdentity cmdPointsGeneralPolygons;
   static CommandIdentity cmdBasis;
   static CommandIdentity cmdPatch;
@@ -179,7 +181,9 @@ private:
   void pop();
   void overlap(CurrentState mode, CurrentState current);
   void error(const char* message);
-  void allowed(int mode);
+  void allowed(int mode, char const* request);
+  std::string misplacement(char const* request, int allowedBlocks) const;
+  std::string ignoredReason(CommandIdentity const& cid) const;
 
 public:
   GMANGraphicState();
@@ -194,8 +198,9 @@ public:
   void leaveMode(CurrentState m);
 
   // Returns whether the request may run. Issued outside the blocks it is legal
-  // in, it reports RIE_ILLSTATE at RIE_WARNING through GMANHandleError, changes
-  // no state and returns false; the caller ignores the request.
+  // in, it reports RIE_ILLSTATE at RIE_WARNING through GMANHandleError, naming
+  // the request and where it belongs, changes no state and returns false; the
+  // caller ignores the request.
   bool allowed(CommandIdentity& cid);
 
   /* Attributes and transform state */

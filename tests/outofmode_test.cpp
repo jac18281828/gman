@@ -24,9 +24,11 @@
  * the file renders on: an Imager or an Exposure after WorldBegin writes the
  * control scene's exact image under one warning. A block request out of
  * place, an AttributeBegin inside ObjectBegin, still stops the file: exit 1,
- * no image. Through GMANRenderManImpl directly, an Imager after RiWorldBegin
- * throws nothing, reaches the handler once with the same report and leaves
- * the options without an imager.
+ * no image. Each message names the request and says where it belongs. Through
+ * GMANRenderManImpl directly, an Imager after RiWorldBegin throws nothing,
+ * reaches the handler once with the same report and leaves the options
+ * without an imager, and a table of requests, each in its blocks, holds every
+ * wording.
  */
 
 #include <cstdio>
@@ -34,6 +36,7 @@
 #include <vector>
 
 #include "check.h"
+#include "gmanerror.h"
 #include "gmanrendermanimpl.h"
 #include "goldenimage.h"
 #include "ri.h"
@@ -43,7 +46,10 @@ namespace {
 
 std::string const warningLine = "WARNING: RIE_ILLSTATE";
 std::string const errorLine = "ERROR: RIE_ILLSTATE";
-std::string const ignoredMessage = "Invalid mode for procedure; the request is ignored.";
+std::string const ignoredSuffix = "; the request is ignored.";
+std::string const imagerMessage = "Imager belongs before WorldBegin" + ignoredSuffix;
+std::string const exposureMessage = "Exposure belongs before WorldBegin" + ignoredSuffix;
+std::string const blockMessage = "AttributeBegin belongs outside ObjectBegin and ObjectEnd.";
 
 struct Rendered {
   GMANRunResult result;
@@ -71,14 +77,14 @@ int countOccurrences(std::string const& haystack, std::string const& needle) {
 }
 
 void checkRendersOn(std::string const& gman, std::string const& renderer, std::string const& ribDir,
-                    std::string const& stem, GmanImage const& control) {
+                    std::string const& stem, std::string const& message, GmanImage const& control) {
   Rendered const rendered = renderFixture(gman, renderer, ribDir, stem);
   std::string const& output = rendered.result.output;
 
   check(rendered.result.exitStatus == 0, stem + ": exits 0");
   check(rendered.image.ok, stem + ": writes its TIFF");
   check(countOccurrences(output, warningLine) == 1, stem + ": reports WARNING: RIE_ILLSTATE exactly once");
-  check(output.find(ignoredMessage) != std::string::npos, stem + ": says the request is ignored");
+  check(output.find(message) != std::string::npos, stem + ": names the request and says it is ignored");
   check(output.find("ERROR:") == std::string::npos, stem + ": reports no ERROR");
   check(output.find("SEVERE:") == std::string::npos, stem + ": reports no SEVERE");
   check(rendered.image.ok && control.ok && rendered.image.width == control.width &&
@@ -93,8 +99,8 @@ void checkBlockStops(std::string const& gman, std::string const& renderer, std::
   check(rendered.result.exitStatus == 1, "outofmode_block: exits 1");
   check(!rendered.image.ok, "outofmode_block: writes no TIFF");
   check(countOccurrences(output, errorLine) == 1, "outofmode_block: reports ERROR: RIE_ILLSTATE exactly once");
-  check(output.find("Invalid mode for procedure") != std::string::npos, "outofmode_block: names the invalid mode");
-  check(output.find(ignoredMessage) == std::string::npos, "outofmode_block: does not call the request ignored");
+  check(output.find(blockMessage) != std::string::npos, "outofmode_block: names the request and where it belongs");
+  check(output.find(ignoredSuffix) == std::string::npos, "outofmode_block: does not call the request ignored");
 }
 
 struct RecordedError {
@@ -136,9 +142,109 @@ void checkRenderManIgnoresImager() {
   check(recorded.size() == 1, "render manager: the handler sees exactly one report");
   check(!recorded.empty() && recorded.front().code == RIE_ILLSTATE && recorded.front().severity == RIE_WARNING,
         "render manager: the report is RIE_ILLSTATE at RIE_WARNING");
-  check(!recorded.empty() && recorded.front().message == ignoredMessage,
-        "render manager: the report says the request is ignored");
+  check(!recorded.empty() && recorded.front().message == imagerMessage,
+        "render manager: the report names the Imager and says it is ignored");
   check(impl.options().getImager() == nullptr, "render manager: the ignored Imager leaves no imager");
+}
+
+struct OutOfPlace {
+  char const* blocks; // the blocks open, for the check's label
+  void (*open)(GMANRenderManImpl&);
+  void (*request)(GMANRenderManImpl&);
+  bool stops; // a block request throws; any other reports and returns
+  std::string message;
+};
+
+std::vector<OutOfPlace> outOfPlaceCases() {
+  auto const none = [](GMANRenderManImpl&) {};
+  auto const world = [](GMANRenderManImpl& impl) { impl.RiWorldBegin(); };
+  auto const attribute = [](GMANRenderManImpl& impl) { impl.RiAttributeBegin(); };
+  auto const format = [](GMANRenderManImpl& impl) { impl.RiFormat(8, 8, 1.0f); };
+  auto const frameBegin = [](GMANRenderManImpl& impl) { impl.RiFrameBegin(1); };
+  return {
+      {"none", none, [](GMANRenderManImpl& impl) { impl.RiPointsPolygonsV(0, nullptr, nullptr, 0, nullptr, nullptr); },
+       false, "PointsPolygons is outside WorldBegin and WorldEnd; the request is ignored."},
+      {"Attribute", attribute,
+       [](GMANRenderManImpl& impl) { impl.RiSphereV(1.0f, -1.0f, 1.0f, 360.0f, 0, nullptr, nullptr); }, false,
+       "Sphere is outside WorldBegin and WorldEnd; the request is ignored."},
+      {"Frame", frameBegin, [](GMANRenderManImpl& impl) { impl.RiObjectInstance(nullptr); }, false,
+       "ObjectInstance is outside WorldBegin and WorldEnd; the request is ignored."},
+      {"World", world,
+       [](GMANRenderManImpl& impl) {
+         impl.RiMakeTextureV(nullptr, nullptr, RI_PERIODIC, RI_PERIODIC, RiBoxFilter, 1.0f, 1.0f, 0, nullptr, nullptr);
+       },
+       false, "MakeTexture belongs before WorldBegin; the request is ignored."},
+      {"World, Attribute",
+       [](GMANRenderManImpl& impl) {
+         impl.RiWorldBegin();
+         impl.RiAttributeBegin();
+       },
+       format, false, "Format belongs before WorldBegin; the request is ignored."},
+      {"Attribute", attribute, format, false,
+       "Format belongs outside AttributeBegin and AttributeEnd; the request is ignored."},
+      {"Transform", [](GMANRenderManImpl& impl) { impl.RiTransformBegin(); },
+       [](GMANRenderManImpl& impl) {
+         auto name = std::string("outofmode_table.tif");
+         impl.RiDisplayV(name.data(), RI_FILE, RI_RGBA, 0, nullptr, nullptr);
+       },
+       false, "Display belongs outside TransformBegin and TransformEnd; the request is ignored."},
+      {"Object", [](GMANRenderManImpl& impl) { impl.RiObjectBegin(); },
+       [](GMANRenderManImpl& impl) {
+         RtColor red = {1.0f, 0.0f, 0.0f};
+         impl.RiColor(red);
+       },
+       false, "Color belongs outside ObjectBegin and ObjectEnd; the request is ignored."},
+      {"World, Motion",
+       [](GMANRenderManImpl& impl) {
+         impl.RiWorldBegin();
+         RtFloat times[2] = {0.0f, 1.0f};
+         impl.RiMotionBeginV(2, times);
+       },
+       [](GMANRenderManImpl& impl) {
+         RtBound bound = {-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f};
+         impl.RiProcedural(nullptr, bound, nullptr, nullptr);
+       },
+       false, "Procedural belongs outside MotionBegin and MotionEnd; the request is ignored."},
+      {"none", none, [](GMANRenderManImpl& impl) { impl.RiSolidBegin(RI_UNION); }, true,
+       "SolidBegin is outside WorldBegin and WorldEnd."},
+      {"Frame", frameBegin, frameBegin, true, "FrameBegin belongs outside FrameBegin and FrameEnd."},
+      {"World", world, world, true, "WorldBegin belongs outside WorldBegin and WorldEnd."},
+      {"World, Solid, Object",
+       [](GMANRenderManImpl& impl) {
+         impl.RiWorldBegin();
+         impl.RiSolidBegin(RI_UNION);
+         impl.RiObjectBegin();
+       },
+       attribute, true, "AttributeBegin belongs outside ObjectBegin and ObjectEnd."},
+      {"World, Solid",
+       [](GMANRenderManImpl& impl) {
+         impl.RiWorldBegin();
+         impl.RiSolidBegin(RI_UNION);
+       },
+       frameBegin, true, "FrameBegin belongs outside SolidBegin and SolidEnd."},
+  };
+}
+
+void checkOutOfPlace(OutOfPlace const& outOfPlace) {
+  GMANRenderManImpl impl;
+  outOfPlace.open(impl);
+
+  recorded.clear();
+  impl.RiErrorHandler(recordingErrorHandler);
+  bool threw = false;
+  try {
+    outOfPlace.request(impl);
+  } catch (GMANError const& error) {
+    threw = true;
+    recorded.push_back({error.getCode(), error.getSeverity(), error.getMessage()});
+  }
+  impl.RiErrorHandler(RiErrorPrint);
+
+  std::string const label = std::string("blocks open: ") + outOfPlace.blocks + ": " + outOfPlace.message;
+  check(threw == outOfPlace.stops, label + " (stops the file or returns)");
+  check(recorded.size() == 1 && recorded.front().code == RIE_ILLSTATE && recorded.front().severity == RIE_WARNING &&
+            recorded.front().message == outOfPlace.message,
+        label);
 }
 
 } // namespace
@@ -157,10 +263,13 @@ int main(int argc, char* argv[]) {
   check(control.image.ok, "control: writes its TIFF");
   check(control.result.output.find(warningLine) == std::string::npos, "control: reports no WARNING: RIE_ILLSTATE");
 
-  checkRendersOn(gman, renderer, ribDir, "outofmode_imager", control.image);
-  checkRendersOn(gman, renderer, ribDir, "outofmode_option", control.image);
+  checkRendersOn(gman, renderer, ribDir, "outofmode_imager", imagerMessage, control.image);
+  checkRendersOn(gman, renderer, ribDir, "outofmode_option", exposureMessage, control.image);
   checkBlockStops(gman, renderer, ribDir);
   checkRenderManIgnoresImager();
+  for (auto const& outOfPlace : outOfPlaceCases()) {
+    checkOutOfPlace(outOfPlace);
+  }
 
   return checkSummary("a request out of mode is reported and ignored, and a block request out of place stops the file");
 }

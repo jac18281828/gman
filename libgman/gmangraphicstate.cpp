@@ -27,6 +27,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
  */
 
+#include <format>
+#include <string>
 #include <vector>
 
 #include "gmanerror.h"
@@ -37,164 +39,211 @@
 #include "ri.h"
 
 // OPTIONS
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdFormat = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdFormat = {"Format", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdFrameAspectRatio = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdFrameAspectRatio = {"FrameAspectRatio", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdScreenWindow = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdScreenWindow = {"ScreenWindow", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCropWindow = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCropWindow = {"CropWindow", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdProjection = {B | F | M, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdProjection = {"Projection", B | F | M, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdClipping = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdClipping = {"Clipping", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDepthOfField = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDepthOfField = {"DepthOfField", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdShutter = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdShutter = {"Shutter", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelVariance = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelVariance = {"PixelVariance", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelSamples = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelSamples = {"PixelSamples", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelFilter = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPixelFilter = {"PixelFilter", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdExposure = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdExposure = {"Exposure", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdImager = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdImager = {"Imager", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdQuantize = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdQuantize = {"Quantize", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisplay = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisplay = {"Display", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdHider = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdHider = {"Hider", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdColorSamples = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdColorSamples = {"ColorSamples", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdRelativeDetail = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdRelativeDetail = {"RelativeDetail", B | F, 0, 0, 0};
 
 // ATTRIBUTES
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdColor = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdColor = {"Color", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdOpacity = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdOpacity = {"Opacity", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTextureCoordinates = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTextureCoordinates = {"TextureCoordinates",
+                                                                             B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdLightSource = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdLightSource = {"LightSource", B | F | W | A | T | S | M, 1, 0,
+                                                                      0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdAreaLightSource = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdAreaLightSource = {"AreaLightSource", B | F | W | A | T | S | M,
+                                                                          1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdIlluminate = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdIlluminate = {"Illuminate", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdSurface = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdSurface = {"Surface", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdAtmosphere = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdAtmosphere = {"Atmosphere", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisplacement = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisplacement = {"Displacement", B | F | W | A | T | S | M, 1, 0,
+                                                                       0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdInterior = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdInterior = {"Interior", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdExterior = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdExterior = {"Exterior", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdShadingRate = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdShadingRate = {"ShadingRate", B | F | W | A | T | S | M, 1, 0,
+                                                                      0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdShadingInterpolation = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdShadingInterpolation = {"ShadingInterpolation",
+                                                                               B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMatte = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMatte = {"Matte", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdBound = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdBound = {"Bound", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDetail = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDetail = {"Detail", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDetailRange = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDetailRange = {"DetailRange", B | F | W | A | T | S | M, 1, 0,
+                                                                      0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeometricApproximation = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeometricApproximation = {"GeometricApproximation",
+                                                                                 B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdOrientation = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdOrientation = {"Orientation", B | F | W | A | T | S | M, 1, 0,
+                                                                      0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdReverseOrientation = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdReverseOrientation = {"ReverseOrientation",
+                                                                             B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdSides = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdSides = {"Sides", B | F | W | A | T | S | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdBasis = {B | F | W | A | T | S | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdBasis = {"Basis", B | F | W | A | T | S | M, 1, 0, 0};
 
 // TRANSFORMS
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdIdentity = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdIdentity = {"Identity", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTransform = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTransform = {"Transform", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdConcatTransform = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdConcatTransform = {"ConcatTransform", B | F | W | A | T | S | M,
+                                                                          0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPerspective = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPerspective = {"Perspective", B | F | W | A | T | S | M, 0, 1,
+                                                                      0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTranslate = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTranslate = {"Translate", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdRotate = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdRotate = {"Rotate", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdScale = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdScale = {"Scale", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdSkew = {B | F | W | A | T | S | M, 0, 1, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdSkew = {"Skew", B | F | W | A | T | S | M, 0, 1, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordinateSystem = {B | F | W | A | T | S, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordinateSystem = {"CoordinateSystem", B | F | W | A | T | S, 0,
+                                                                           0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordSysTransform = {B | F | W | A | T | S, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCoordSysTransform = {"CoordSysTransform", B | F | W | A | T | S,
+                                                                            0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTransformPoints = {B | F | W | A | T | S, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTransformPoints = {"TransformPoints", B | F | W | A | T | S, 0,
+                                                                          0, 0};
 
 // PRIMITIVES
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPolygon = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPolygon = {"Polygon", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeneralPolygon = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeneralPolygon = {"GeneralPolygon", W | A | T | S | O | M, 0, 0,
+                                                                         1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPointsPolygon = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPointsPolygons = {"PointsPolygons", W | A | T | S | O | M, 0, 0,
+                                                                         1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPointsGeneralPolygons = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPointsGeneralPolygons = {"PointsGeneralPolygons",
+                                                                                W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPatch = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPatch = {"Patch", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPatchMesh = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPatchMesh = {"PatchMesh", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdNuPatch = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdNuPatch = {"NuPatch", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTrimCurve = {W | A | T | S | O | M, 1, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTrimCurve = {"TrimCurve", W | A | T | S | O | M, 1, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdSphere = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdSphere = {"Sphere", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCone = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCone = {"Cone", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCylinder = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCylinder = {"Cylinder", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdHyperboloid = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdHyperboloid = {"Hyperboloid", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdParaboloid = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdParaboloid = {"Paraboloid", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisk = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdDisk = {"Disk", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdTorus = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdTorus = {"Torus", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdBlobby = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdBlobby = {"Blobby", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdCurves = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdCurves = {"Curves", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdPoints = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdPoints = {"Points", W | A | T | S | O | M, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdSubdivisionMesh = {W | A | T | S | O | M, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdSubdivisionMesh = {"SubdivisionMesh", W | A | T | S | O | M, 0,
+                                                                          0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdProcedural = {W | A | T | S | O, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdProcedural = {"Procedural", W | A | T | S | O, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeometry = {W | A | T | S | O, 0, 0, 1};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdGeometry = {"Geometry", W | A | T | S | O, 0, 0, 1};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdObjectInstance = {W | A | T | S, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdObjectInstance = {"ObjectInstance", W | A | T | S, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeTexture = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeTexture = {"MakeTexture", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeBump = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeBump = {"MakeBump", B | F, 0, 0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeLatLongEnvironment = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeLatLongEnvironment = {"MakeLatLongEnvironment", B | F, 0, 0,
+                                                                                 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeCubeFaceEnvironment = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeCubeFaceEnvironment = {"MakeCubeFaceEnvironment", B | F, 0,
+                                                                                  0, 0};
 
-GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeShadow = {B | F, 0, 0, 0};
+GMANGraphicState::CommandIdentity GMANGraphicState::cmdMakeShadow = {"MakeShadow", B | F, 0, 0, 0};
+
+namespace {
+
+char const* blockName(GMANGraphicState::CurrentState block) {
+  switch (block) {
+  case GMANGraphicState::F:
+    return "Frame";
+  case GMANGraphicState::W:
+    return "World";
+  case GMANGraphicState::A:
+    return "Attribute";
+  case GMANGraphicState::T:
+    return "Transform";
+  case GMANGraphicState::O:
+    return "Object";
+  case GMANGraphicState::S:
+    return "Solid";
+  case GMANGraphicState::M:
+    return "Motion";
+  case GMANGraphicState::B: // the outermost block has no begin request
+    break;
+  }
+  return "";
+}
+
+} // namespace
 
 GMANGraphicState::GMANGraphicState() : mm(std::vector<gman::Real>{0}) {
   nest.push(B);
@@ -231,7 +280,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
   case B: // the outermost block has no enter or leave request
     break;
   case F: // ** ENTER FRAME ** //
-    allowed(B);
+    allowed(B, "FrameBegin");
     if (frame == 1) {
       error("RiFrameBegin cannot be nested");
     }
@@ -244,7 +293,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     break;
 
   case W: // ** ENTER WORLD ** //
-    allowed(B | F);
+    allowed(B | F, "WorldBegin");
     if (world == 1) {
       error("RiWorldBegin cannot be nested");
     }
@@ -256,7 +305,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     break;
 
   case A: // ** ENTER ATTRIBUTE ** //
-    allowed(B | F | W | A | T | S);
+    allowed(B | F | W | A | T | S, "AttributeBegin");
     attribute += 1;
     push(A);
 
@@ -265,7 +314,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     break;
 
   case T: // ** ENTER TRANSFORM ** //
-    allowed(B | F | W | A | T | S);
+    allowed(B | F | W | A | T | S, "TransformBegin");
     transform += 1;
     push(T);
 
@@ -273,7 +322,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     break;
 
   case O: // ** ENTER OBJECT ** //
-    allowed(B | F | W | S);
+    allowed(B | F | W | S, "ObjectBegin");
     if (object == 1) {
       error("RiObjectBegin cannot be nested");
     }
@@ -282,7 +331,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
     break;
 
   case S: // ** ENTER SOLID ** //
-    allowed(W | S);
+    allowed(W | S, "SolidBegin");
     solid += 1;
     push(S);
 
@@ -296,7 +345,7 @@ void GMANGraphicState::enterMode(CurrentState mode) {
   }
 }
 void GMANGraphicState::enterMotion(int n, RtFloat* s) {
-  allowed(B | F | W | A | T | S);
+  allowed(B | F | W | A | T | S, "MotionBegin");
   if (motion == 1) {
     error("RiMotionBegin cannot be nested");
   }
@@ -403,7 +452,8 @@ bool GMANGraphicState::allowed(CommandIdentity& cid) {
   const auto inAllowedBlock = (block & cid.allowedBlocks) != 0;
   const auto inWorld = world != 0;
   if (!inAllowedBlock || (cid.isPrimitive && !inWorld)) {
-    auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, "Invalid mode for procedure; the request is ignored.");
+    const auto message = std::format("{}; the request is ignored.", ignoredReason(cid));
+    auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, message.c_str());
     GMANHandleError(r);
     return false;
   }
@@ -427,11 +477,24 @@ bool GMANGraphicState::allowed(CommandIdentity& cid) {
   }
   return true;
 }
-void GMANGraphicState::allowed(int mode) {
+void GMANGraphicState::allowed(int mode, char const* request) {
   if ((block & mode) == 0) {
-    auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, "Invalid mode for procedure");
+    const auto message = std::format("{}.", misplacement(request, mode));
+    auto r = GMANError(RIE_ILLSTATE, RIE_WARNING, message.c_str());
     throw r;
   }
+}
+std::string GMANGraphicState::misplacement(char const* request, int allowedBlocks) const {
+  if (world == 0 && (allowedBlocks & B) == 0) {
+    return std::format("{} is outside WorldBegin and WorldEnd", request);
+  }
+  return std::format("{0} belongs outside {1}Begin and {1}End", request, blockName(block));
+}
+std::string GMANGraphicState::ignoredReason(CommandIdentity const& cid) const {
+  if (world != 0 && (cid.allowedBlocks & W) == 0) {
+    return std::format("{} belongs before WorldBegin", cid.name);
+  }
+  return misplacement(cid.name, cid.allowedBlocks);
 }
 void GMANGraphicState::push(CurrentState mode) {
   nest.push(mode);

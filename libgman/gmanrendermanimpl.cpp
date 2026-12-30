@@ -1338,7 +1338,7 @@ RtVoid GMANRenderManImpl::RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt 
 }
 RtVoid GMANRenderManImpl::RiPointsPolygonsV(RtInt npolys, RtInt nverts[], RtInt verts[], RtInt n, RtToken tokens[],
                                             RtPointer parms[], RtInt const* counts) {
-  if (!allowed(cmdPointsPolygon)) {
+  if (!allowed(cmdPointsPolygons)) {
     return;
   }
   if (!renderer) {

@@ -6227,7 +6227,7 @@ add_test(NAME invertiblematrix COMMAND gman_invertiblematrix)
 set_tests_properties(invertiblematrix PROPERTIES
   LABELS unit)
 
-# A request out of mode is reported and ignored; a block request out of place stops the file.
+# A request out of place is reported by name and ignored; a block request out of place stops the file.
 add_executable(gman_outofmode outofmode_test.cpp)
 target_link_libraries(gman_outofmode PRIVATE gman gman_internal_headers TIFF::TIFF)
 add_dependencies(gman_outofmode gman_zbuffer)

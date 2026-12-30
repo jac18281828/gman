@@ -44,7 +44,7 @@
 
 namespace {
 
-std::string const ignoredMessage = "Invalid mode for procedure; the request is ignored.";
+std::string const ignoredMessage = "Sphere is outside WorldBegin and WorldEnd; the request is ignored.";
 
 struct RecordedError {
   int code;
