@@ -25,7 +25,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <memory>
 #include <vector>
 
@@ -99,12 +98,11 @@ private:
   // past its own declaring RiXxxV call, where attr is always the current
   // GMANAttributes (gmanrendermanimpl.cpp's RiSphereV, RiDiskV and every
   // other geometry request all pass getAttributes()).
-  // Counting a pending area light here, before tessellation discards it,
-  // is this renderer's only chance to see one, so every geometry request
-  // that can carry one is overridden; GMANRasterPrimitiveFactory's own
-  // getRSBlobby/getRSPoints/getRSCurves already return an empty owner,
-  // rendering no geometry to count.
-  class AreaLightCountingPrimitiveFactory : public GMANRasterPrimitiveFactory {
+  // Tessellation discards a pending area light, so every geometry request
+  // that can carry one is overridden to warn first;
+  // GMANRasterPrimitiveFactory's own getRSBlobby/getRSPoints/getRSCurves
+  // return an empty owner and render no geometry.
+  class AreaLightWarningPrimitiveFactory : public GMANRasterPrimitiveFactory {
   public:
     gman::Owned<GMANPrimitive> getRSPolygonMesh(GMANPolygonMesh const& mesh, GMANOptions const& opt,
                                                 GMANAttributes const& attr, GMANTransform const& t) override;
@@ -139,15 +137,16 @@ private:
                                           gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
                                           GMANAttributes const& attr, GMANTransform const& t) override;
 
-    std::size_t areaLightCount = 0;
-
   private:
-    // Counts once when attr's own appearance carries a pending, illuminated
-    // area light -- every override above calls this before tessellating.
-    void countIfAreaLight(GMANAttributes const& attr);
+    // Warns at the first call whose attr carries a pending, illuminated area
+    // light, and never again -- every override above calls this before
+    // tessellating.
+    void warnIfAreaLight(GMANAttributes const& attr);
+
+    bool warned = false;
   };
 
-  AreaLightCountingPrimitiveFactory primitiveFactory;
+  AreaLightWarningPrimitiveFactory primitiveFactory;
 
   // private methods
 

@@ -30,8 +30,9 @@ namespace gman {
 
 void warnAreaLightPrimitivesIgnored(char const* rendererName, std::size_t count) {
   if (count != 0) {
-    warning("{}: an AreaLightSource has no effect here; {} area-light primitive(s) rendered unchanged.", rendererName,
-            count);
+    warning("{}: shapes with an AreaLightSource are drawn without their light. "
+            "The ray tracer and the path tracer render area lights.",
+            rendererName);
   }
 }
 

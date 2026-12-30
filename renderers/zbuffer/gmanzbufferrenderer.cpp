@@ -86,88 +86,89 @@ constexpr int kBandRows = 16;
 // (gman::appearanceOf's own rule); attr is always the current GMANAttributes
 // (gmanrendermanimpl.cpp's RiSphereV, RiDiskV and every other geometry
 // request all pass getAttributes()).
-void GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::countIfAreaLight(GMANAttributes const& attr) {
-  if (gman::appearanceOf(attr).areaLight != nullptr) {
-    ++areaLightCount;
+void GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::warnIfAreaLight(GMANAttributes const& attr) {
+  if (!warned && gman::appearanceOf(attr).areaLight != nullptr) {
+    gman::warnAreaLightPrimitivesIgnored("gmanzbuffer", 1);
+    warned = true;
   }
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSPolygonMesh(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSPolygonMesh(
     GMANPolygonMesh const& mesh, GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSPolygonMesh(mesh, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSPatch(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSPatch(
     RtToken type, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSPatch(type, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSPatchMesh(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSPatchMesh(
     RtToken type, int nu, RtToken uwrap, int nv, RtToken vwrap, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSPatchMesh(type, nu, uwrap, nv, vwrap, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSNuPatch(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSNuPatch(
     int nu, int uorder, RtFloat uknot[], gman::Real umin, gman::Real umax, int nv, int vorder, RtFloat vknot[],
     gman::Real vmin, gman::Real vmax, GMANParameterList pl, GMANOptions const& opt, GMANAttributes const& attr,
     GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSNuPatch(nu, uorder, uknot, umin, umax, nv, vorder, vknot, vmin, vmax, pl, opt,
                                                   attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSSphere(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSSphere(
     gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSSphere(radius, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive>
-GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
-                                                                  GMANParameterList pl, GMANOptions const& opt,
-                                                                  GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSCone(gman::Real height, gman::Real radius, gman::Real tmax,
+                                                                 GMANParameterList pl, GMANOptions const& opt,
+                                                                 GMANAttributes const& attr, GMANTransform const& t) {
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSCone(height, radius, tmax, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSCylinder(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSCylinder(
     gman::Real radius, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSCylinder(radius, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSHyperboloid(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSHyperboloid(
     RtPoint point1, RtPoint point2, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSHyperboloid(point1, point2, tmax, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSParaboloid(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSParaboloid(
     gman::Real rmax, gman::Real zmin, gman::Real zmax, gman::Real tmax, GMANParameterList pl, GMANOptions const& opt,
     GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSParaboloid(rmax, zmin, zmax, tmax, pl, opt, attr, t);
 }
 
 gman::Owned<GMANPrimitive>
-GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
-                                                                  GMANParameterList pl, GMANOptions const& opt,
-                                                                  GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSDisk(gman::Real height, gman::Real radius, gman::Real tmax,
+                                                                 GMANParameterList pl, GMANOptions const& opt,
+                                                                 GMANAttributes const& attr, GMANTransform const& t) {
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSDisk(height, radius, tmax, pl, opt, attr, t);
 }
 
-gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightCountingPrimitiveFactory::getRSTorus(
+gman::Owned<GMANPrimitive> GMANZBufferRenderer::AreaLightWarningPrimitiveFactory::getRSTorus(
     gman::Real majrad, gman::Real minrad, gman::Real phimin, gman::Real phimax, gman::Real tmax, GMANParameterList pl,
     GMANOptions const& opt, GMANAttributes const& attr, GMANTransform const& t) {
-  countIfAreaLight(attr);
+  warnIfAreaLight(attr);
   return GMANRasterPrimitiveFactory::getRSTorus(majrad, minrad, phimin, phimax, tmax, pl, opt, attr, t);
 }
 
@@ -669,8 +670,6 @@ void GMANZBufferRenderer::render(GMANWorld const& world, GMANFrameBuffer* frameB
       setZBuffer(x, y, sampleBuffer->getResolvedDepth(x, y));
     }
   }
-
-  gman::warnAreaLightPrimitivesIgnored("gmanzbuffer", primitiveFactory.areaLightCount);
 }
 
 // return its primitive factory

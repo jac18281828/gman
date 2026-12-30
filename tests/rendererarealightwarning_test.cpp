@@ -22,21 +22,20 @@
  * The z-buffer skips gman::emitters and shades an AreaLightSource-tagged
  * primitive as it shades any other: it renders
  * tests/rib/arealight_sphere.rib pixel for pixel as it would with every
- * AreaLightSource request stripped out, logging exactly one warning naming the
- * area-light primitive it found; the stripped scene alone logs none. The ray
- * tracer lights from the area light and so logs no area-light warning: its
- * render of the same fixture logs no "has no effect here" and differs from the
- * stripped scene's in at least one pixel. Each fixture and renderer
- * combination runs its own gman process -- both loadable renderers keep their
- * own primitive factory in one process-lifetime static instance (see
- * renderers/zbuffer/zbufferloader.cpp and renderers/raytracer/rayloader.cpp),
- * so two parses sharing one process would carry the first one's own tally into
- * the second.
+ * AreaLightSource request stripped out. It warns once per process, when the
+ * first shape under an illuminated area light arrives: a gman command line
+ * with such a shape in any file logs the warning exactly once, and one without
+ * logs none. The ray tracer lights from the area light and logs no such
+ * warning: its render of the same fixture differs from the stripped scene's in
+ * at least one pixel.
  */
 
+#include <cstddef>
 #include <cstdio>
 #include <fstream>
+#include <sstream>
 #include <string>
+#include <vector>
 
 #include "check.h"
 #include "goldenimage.h"
@@ -44,14 +43,98 @@
 
 namespace {
 
-std::size_t countOccurrences(std::string const& haystack, std::string const& needle) {
+constexpr auto kWarningWords = "shapes with an AreaLightSource are drawn without their light";
+constexpr auto kZBufferWarning = "gmanzbuffer: shapes with an AreaLightSource are drawn without their light. "
+                                 "The ray tracer and the path tracer render area lights.";
+
+constexpr auto kLampRib = R"(Display "lamp.tif" "file" "rgb"
+Format 64 48 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5
+WorldBegin
+AttributeBegin
+AreaLightSource "arealight" 1 "intensity" [5]
+Translate 0 1.5 0
+Disk 0 0.5 360
+AttributeEnd
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)";
+
+// The warning's own lines: a line that only holds the message inside other
+// text does not count.
+std::size_t countWarningLines(std::string const& output) {
+  auto in = std::istringstream(output);
+  auto line = std::string();
   auto count = std::size_t{0};
-  auto pos = std::size_t{0};
-  while ((pos = haystack.find(needle, pos)) != std::string::npos) {
-    ++count;
-    pos += needle.size();
+  while (std::getline(in, line)) {
+    if (line.ends_with('\r')) {
+      line.pop_back();
+    }
+    if (line == kZBufferWarning) {
+      ++count;
+    }
   }
   return count;
+}
+
+std::string replaced(std::string text, std::string const& from, std::string const& to) {
+  const auto at = text.find(from);
+  check(at != std::string::npos, "the lamp scene holds " + from);
+  if (at != std::string::npos) {
+    text.replace(at, from.size(), to);
+  }
+  return text;
+}
+
+std::string writeScene(std::string const& path, std::string const& text) {
+  auto out = std::ofstream(path, std::ios::binary | std::ios::trunc);
+  out << text;
+  return path;
+}
+
+struct CommandLine {
+  std::string name;
+  std::vector<std::string> ribs;
+  int exitStatus;
+  std::size_t warnings;
+};
+
+// The z-buffer warns once per process: each command line below runs in its own
+// gman, whatever number of files and frames it reads.
+void testWarningOncePerProcess(std::string const& gman, std::string const& rendererFlag) {
+  const auto lamp = std::string(kLampRib);
+  const auto plain = replaced(lamp, "AreaLightSource \"arealight\" 1 \"intensity\" [5]\n", "");
+  const auto lampFile = writeScene("lamp.rib", lamp);
+  const auto plainFile = writeScene("plain.rib", plain);
+  const auto twoFrames =
+      writeScene("twoframes.rib", "FrameBegin 1\n" + lamp + "FrameEnd\nFrameBegin 2\n" + plain + "FrameEnd\n");
+  const auto noShape = writeScene("noshape.rib", replaced(lamp, "Disk 0 0.5 360\n", "Polygon \"Cs\" [1 0 0]\n"));
+  const auto badShader = writeScene("badshader.rib", replaced(lamp, "Surface \"matte\"", "Surface \"nosuchsurface\""));
+
+  const auto commandLines = std::vector<CommandLine>{
+      {"plain", {plainFile}, 0, 0},
+      {"lamp, plain", {lampFile, plainFile}, 0, 1},
+      {"plain, lamp", {plainFile, lampFile}, 0, 1},
+      {"lamp, lamp", {lampFile, lampFile}, 0, 1},
+      {"two frames, the lamp in the first", {twoFrames}, 0, 1},
+      {"a Polygon with no \"P\" under the area light", {noShape}, 0, 0},
+      {"lamp with a missing surface shader, plain", {badShader, plainFile}, 1, 1},
+  };
+
+  for (auto const& commandLine : commandLines) {
+    auto args = std::vector<std::string>{"-r", rendererFlag};
+    args.insert(args.end(), commandLine.ribs.begin(), commandLine.ribs.end());
+    const auto run = runGman(gman, args);
+    check(run.exitStatus == commandLine.exitStatus, rendererFlag + ": " + commandLine.name + " exits " +
+                                                        std::to_string(commandLine.exitStatus) + " (exit " +
+                                                        std::to_string(run.exitStatus) + ")");
+    const auto warnings = countWarningLines(run.output);
+    check(warnings == commandLine.warnings, rendererFlag + ": " + commandLine.name + " warns " +
+                                                std::to_string(commandLine.warnings) + " time(s) (warned " +
+                                                std::to_string(warnings) + ")");
+  }
 }
 
 // arealight_sphere.rib's own text with every AreaLightSource request's own
@@ -118,16 +201,14 @@ void testZBuffer(std::string const& gman, std::string const& rendererFlag, std::
           rendererFlag + ": the tagged render is pixel for pixel identical to the stripped one");
   }
 
-  check(countOccurrences(tagged.output, "1 area-light primitive") == 1,
-        rendererFlag + ": the tagged fixture logs exactly one warning naming the one area-light primitive found");
+  check(countWarningLines(tagged.output) == 1, rendererFlag + ": the tagged fixture logs the warning exactly once");
 
-  check(countOccurrences(stripped.output, "area-light primitive") == 0,
+  check(stripped.output.find(kWarningWords) == std::string::npos,
         rendererFlag + ": the stripped fixture, with no AreaLightSource at all, logs none");
 }
 
-// The ray tracer's own checks: the tagged fixture logs no "has no effect here"
-// and renders differently from the stripped one, which logs no area-light
-// warning either.
+// The ray tracer's own checks: the tagged fixture logs no area-light warning
+// and renders differently from the stripped one, which logs none either.
 void testRayTracer(std::string const& gman, std::string const& rendererFlag, std::string const& taggedRib,
                    std::string const& strippedRib) {
   const auto tifPath = std::string("arealight_sphere.tif");
@@ -142,10 +223,10 @@ void testRayTracer(std::string const& gman, std::string const& rendererFlag, std
           rendererFlag + ": the tagged render differs from the stripped one in at least one pixel");
   }
 
-  check(countOccurrences(tagged.output, "has no effect here") == 0,
-        rendererFlag + ": the tagged fixture logs no warning that an area light has no effect");
+  check(tagged.output.find(kWarningWords) == std::string::npos,
+        rendererFlag + ": the tagged fixture logs no area-light warning");
 
-  check(countOccurrences(stripped.output, "area-light primitive") == 0,
+  check(stripped.output.find(kWarningWords) == std::string::npos,
         rendererFlag + ": the stripped fixture, with no AreaLightSource at all, logs none");
 }
 
@@ -170,6 +251,7 @@ int main(int argc, char* argv[]) {
   }
 
   testZBuffer(gman, rendererFlag, taggedRib, strippedRib);
+  testWarningOncePerProcess(gman, rendererFlag);
   return checkSummary(
-      ("the " + rendererFlag + " renders an area-light primitive unchanged, warning once naming it").c_str());
+      ("the " + rendererFlag + " draws an area-light primitive unchanged, warning once a process").c_str());
 }

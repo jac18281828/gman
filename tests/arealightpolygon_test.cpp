@@ -20,9 +20,8 @@
 
 /*
  * tests/rib/arealight_polygon.rib tags two polygons with one
- * AreaLightSource: one with a "P", one with only a "Cs". The z-buffer's
- * area-light count names only the one that reaches the primitive factory,
- * agreeing with the ray tracer, whose stub carries no appearance.
+ * AreaLightSource: one with a "P", one with only a "Cs". The z-buffer renders
+ * the file and warns once that it draws the shapes without their light.
  */
 
 #include <cstdio>
@@ -63,10 +62,9 @@ int main(int argc, char* argv[]) {
   const auto image = readGmanTIFF(tifPath);
   check(image.ok, "arealight_polygon.tif is written");
 
-  check(countOccurrences(run.output, "an AreaLightSource has no effect here") == 1,
-        "exactly one warning naming an ignored AreaLightSource");
-  check(run.output.find("1 area-light primitive") != std::string::npos,
-        "the warning names 1 area-light primitive, not the \"P\"-less polygon too");
+  check(countOccurrences(run.output, "gmanzbuffer: shapes with an AreaLightSource are drawn without their light. "
+                                     "The ray tracer and the path tracer render area lights.") == 1,
+        "the area-light warning appears exactly once");
 
-  return checkSummary("the z-buffer's area-light count skips a polygon request with no \"P\"");
+  return checkSummary("the z-buffer warns once about polygons under an area light");
 }

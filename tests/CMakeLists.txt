@@ -5866,12 +5866,9 @@ set_tests_properties(pathtracerunbiased PROPERTIES
 # The z-buffer renders tests/rib/arealight_sphere.rib pixel for pixel as it
 # would with every AreaLightSource request stripped out, without calling
 # gman::emitters or special-casing an AreaLightSource-tagged primitive's own
-# shading, and warns once naming the one area-light primitive it found. The
-# ray tracer lights from the area light: its render of the same fixture logs
-# no "has no effect here" and differs from the stripped scene's. `gman -r` runs
-# each fixture in its own process: both loadable renderers keep their own
-# primitive factory in one process-lifetime static instance, so two parses
-# sharing a process would carry the first one's own tally into the second.
+# shading, and warns once per process, when the first shape under an area light
+# arrives. The ray tracer lights from the area light: its render of the same
+# fixture logs no such warning and differs from the stripped scene's.
 # The test runs gman itself rather than linking against libgman directly.
 # Registered twice, one add_test per renderer flag, as
 # tests/worldnodisplay_test.cpp's own gman_worldnodisplay is. See
@@ -5906,10 +5903,9 @@ if(GMAN_BUILD_RAYTRACER)
 endif()
 
 # tests/rib/arealight_polygon.rib tags two polygons with one
-# AreaLightSource: one with a "P", one with only a "Cs". The z-buffer's
-# area-light count names only the one that reaches the primitive factory. Its
-# own working directory, as rendererarealightwarning_zbuffer's is. See
-# tests/arealightpolygon_test.cpp.
+# AreaLightSource: one with a "P", one with only a "Cs". The z-buffer warns
+# once. Its own working directory, as rendererarealightwarning_zbuffer's is.
+# See tests/arealightpolygon_test.cpp.
 add_executable(gman_arealightpolygon arealightpolygon_test.cpp)
 target_link_libraries(gman_arealightpolygon PRIVATE gman TIFF::TIFF)
 add_dependencies(gman_arealightpolygon gman_zbuffer gman_matte)

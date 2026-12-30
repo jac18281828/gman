@@ -23,8 +23,7 @@
  * AreaLightSource, the left wound to light the camera and the right wound
  * away. Under gmanpathtracer and under gmanraytracer alike the left panel
  * reads the light's intensity times its colour, the right reads black,
- * gman::emitters skips neither and no renderer warns that an area light has
- * no effect.
+ * gman::emitters skips neither and neither renderer warns about area lights.
  */
 
 #include <cmath>
@@ -87,8 +86,8 @@ int main(int argc, char* argv[]) {
         "arealight_panel.rib renders under " + rendererFlag + " (exit " + std::to_string(run.exitStatus) + ")");
   check(run.output.find("ineligible or unsupported") == std::string::npos,
         rendererFlag + ": no area-light primitive is reported ineligible or unsupported");
-  check(run.output.find("has no effect here") == std::string::npos,
-        rendererFlag + ": no warning says an area light has no effect");
+  check(run.output.find("shapes with an AreaLightSource are drawn without their light") == std::string::npos,
+        rendererFlag + ": no area-light warning");
 
   GmanImage const image = readGmanTIFF(tifPath);
   check(image.ok && image.width == kResolution && image.height == kResolution,
