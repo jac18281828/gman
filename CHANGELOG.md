@@ -2,6 +2,24 @@
 
 Each release opens with its cost to upgrade. **Breaking** means you rebuild, relink or edit a scene or script, or that existing scenes render differently by design; **Incremental** means the release drops in. Breaking changes, new features and fixes follow.
 
+1.10.2 (2026-12-29)
+
+**Incremental.** Every renderer averages a texture over the area a pixel or a sample covers, so distant hair, text and floors no longer break into speckle, radiosity lights a dim room beside a bright one, and `gman` says why a file makes no picture.
+
+**New**
+
+* `Option "texture" "float width" [1]` scales the area that a texture is averaged over, for the whole scene: 0.5 is sharper, 2 is softer and 0 reads each texture at one point, as 1.10.1 did
+
+**Fixed**
+
+* The z-buffer, the ray tracer and the path tracer average a texture over the area a pixel or a sample covers, where they read it at one point; what a mirror or glass shows is still read at one point. Near text and hair soften a little in the z-buffer. Hair whose clear texels are white gets a light fringe; give clear texels the colour of the strands beside them. Textured scenes take up to about 10% more CPU time, and a floor seen to the horizon about 24% more in the ray tracer
+* Under `--radiosity`, a dim room beside a much brighter surface, such as the inside of a sunlit house, gets its bounce light, which was partly or wholly missing. A small scene of this kind takes up to twice as long, and a closed vessel about 1.5 times
+* Under `--radiosity`, a closed room solves in 11% to 18% less time
+* `gman --progress` prints nothing for a step that ends within 2 seconds, then lines at round percents, at least 2 seconds apart, where it could print up to 100 lines at the end of a render; `-d` prints every line
+* The warning for a request out of its place names the request and where it belongs, as in `Sphere is outside WorldBegin and WorldEnd; the request is ignored.`, where it said `Invalid mode for procedure`
+* `gman` warns that a file with no `WorldBegin` makes no picture, where it exited 0 in silence; the exit status stays 0, and a file that makes a texture or an environment map gets no warning
+* `samples/desk.rib` writes its texture into `samples/desk`, beside the source, where it left `bamboo.tex` in the current directory
+
 1.10.1 (2026-12-28)
 
 **Incremental.** Radiosity solves dense meshes in seconds and spreads its bounce light more accurately, the z-buffer draws large and curved shapes sharp and the tracers no longer draw black pixels at outlines or beside the edges of a dense mesh.
