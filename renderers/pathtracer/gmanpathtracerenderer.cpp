@@ -643,9 +643,9 @@ GMANColor emitterHitLe(std::vector<gman::Emitter> const& emitters, GMANRayPrimit
 //
 // share is the factor that opacity alone has put into beta, white at the camera.
 // No colour of a surface enters it. A path passes a surface with probability
-// mean(share * (1 - Os)) / mean(share), and each branch divides beta and share by
-// its own probability. That keeps the mean channel of share at 1, up to rounding,
-// so no channel of it exceeds 3 over the whole path.
+// mean(share * (1 - Os)) / mean(share). Each branch multiplies beta and share by
+// its factor, 1 - Os or Os, over its own probability. That keeps the mean channel
+// of share at 1, up to rounding, so no channel of it exceeds 3 over the whole path.
 //
 // eligibility is the current emitter-hit eligibility. After a non-delta
 // departure, departureP, departurePrimitive, departureScope and departurePdf
