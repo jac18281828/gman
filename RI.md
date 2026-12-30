@@ -11,8 +11,8 @@ gman 1.10.2 carries it out.
   has the request. 3.1 dates from 1989 and 3.2 from 2000. "3.3 draft" marks a request from Pixar's
   draft of the next edition, which its own renderer has read since PRMan 10.
 
-A request named without `Ri` is the C function `Ri` plus that name, and `RiFoo` shares a row with
-`RiFooV`.
+A row with "No" or "C only" under Supported is work still to do. A request named without `Ri` is the
+C function `Ri` plus that name, and `RiFoo` shares a row with `RiFooV`.
 
 ## Graphics state and blocks
 
@@ -202,7 +202,7 @@ print a warning and set nothing. gman stores any other option and leaves it unus
 | Request | Description | RenderMan version | Parsed | Supported | Note |
 | --- | --- | --- | --- | --- | --- |
 | version | Gives the version of the RIB format. | 3.1 | Yes | No | The number is read and ignored. |
-| `#` and `##` comments | `#` starts a comment; `##` starts a hint about the file. | 3.1 | Yes | No | Structure comments are discarded. |
+| `#` and `##` comments | `#` starts a comment; `##` starts a hint about the file. | 3.1 | Yes | Yes | Skipped; the hints have no effect. |
 | IfBegin | Starts requests that run only if a test is true. | 3.3 draft | Yes | No | Both branches always render. |
 | ElseIf | Adds another test. | 3.3 draft | Yes | No |  |
 | Else | Starts requests that run if every test is false. | 3.3 draft | Yes | No |  |

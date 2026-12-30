@@ -268,8 +268,7 @@ fill the picture several times as long.
 - **Output.** TIFF at 8 bits, 16 bits or float, PNG and PNM at 8 or 16 bits, JPEG, and OpenEXR as an
   opt-in beta build option.
 
-[RenderMan requests in GMAN](doc/ri-support.md) lists every request, whether gman reads it and
-whether gman carries it out.
+[`RI.md`](RI.md) lists every RenderMan request, what it is for and whether gman carries it out.
 
 ## Render
 
@@ -468,7 +467,7 @@ shaders/       loadable shading modules
 gman/          the gman command line utility
 samples/       demo scenes and their renders
 tests/         the test suite and its RIB corpus
-doc/           the RenderMan request table and the 1999 design document
+doc/           the 1999 design document
 ```
 
 `tests/rib/` holds 242 more scenes, the test suite's own and its corpus.
