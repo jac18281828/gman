@@ -376,6 +376,14 @@ gman::BSDF whiteUnderWhiteCoat(gman::Real alpha, gman::Real eta) {
   return builder.build();
 }
 
+void checkAlbedoCeiling(gman::Real alpha, gman::Real eta, double cosine, std::uint32_t dimension) {
+  const auto albedo = albedoBySampling(whiteUnderWhiteCoat(alpha, eta), directionAtCosine(cosine), dimension);
+  check(atMostCeiling(albedo),
+        std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
+                    "and a cosine of {}",
+                    albedo.mean, eta, alpha, cosine));
+}
+
 void checkAlbedo() {
   auto alphaIndex = std::uint32_t{0};
   for (const auto alpha : kAlbedoAlphas) {
@@ -412,18 +420,8 @@ void checkAlbedo() {
     }
     ++alphaIndex;
   }
-  const auto excess = albedoBySampling(whiteUnderWhiteCoat(kExcessAlpha, kExcessEta), directionAtCosine(kExcessCosine),
-                                       kDimExcessAlbedo);
-  check(atMostCeiling(excess),
-        std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
-                    "and a cosine of {}",
-                    excess.mean, kExcessEta, kExcessAlpha, kExcessCosine));
-  const auto subUnit = albedoBySampling(whiteUnderWhiteCoat(kSubUnitAlpha, kSubUnitEta),
-                                        directionAtCosine(kSubUnitCosine), kDimSubUnitAlbedo);
-  check(atMostCeiling(subUnit),
-        std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
-                    "and a cosine of {}",
-                    subUnit.mean, kSubUnitEta, kSubUnitAlpha, kSubUnitCosine));
+  checkAlbedoCeiling(kExcessAlpha, kExcessEta, kExcessCosine, kDimExcessAlbedo);
+  checkAlbedoCeiling(kSubUnitAlpha, kSubUnitEta, kSubUnitCosine, kDimSubUnitAlbedo);
 }
 
 void checkDrawsReportEval() {
