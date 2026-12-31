@@ -80,11 +80,12 @@
  * 1 - s * F per channel, F there taken at the view, so for eta from 1 to 3 the
  * BSDF reflects and transmits at most 1.001 times the light that arrives. eta
  * is a float parameter that a scene declares inline, 1.5 by default and for a
- * value that is not finite or not above 0. A value above 0 and below 1 counts
- * as 1, and the coat then reflects nothing:
+ * value that is not finite or not above 0:
  *
  *   Surface "translucent" "Kd" [0.5] "float Kt" [0.5] "Ks" [0.5]
  *           "float eta" [1.33]
+ *
+ * An eta above 0 and below 1 counts as 1, where the coat reflects nothing.
  *
  * A lit sheet lights what lies behind it. For a hit of a shader whose
  * definesBSDF() is true, the ray tracer gathers the sheet's glow over the
