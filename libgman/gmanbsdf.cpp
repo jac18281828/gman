@@ -65,6 +65,7 @@ namespace {
 constexpr Real kTwoPi = 2.0f * std::numbers::pi_v<Real>;
 
 constexpr Real kMinEta = 0.01f;
+constexpr Real kMinCoatEta = 1.0f;
 constexpr Real kMaxEta = 100.0f;
 
 // A NaN fails both comparisons and maps to 0.
@@ -165,7 +166,7 @@ Lobe clampedMirror(GMANColor const& reflectance) {
 }
 
 Lobe clampedCoat(GMANColor const& tint, Real alpha, Real eta) {
-  return {LobeKind::coat, clampColor(tint), clampAlpha(alpha), clampEta(eta), GMANColor()};
+  return {LobeKind::coat, clampColor(tint), clampAlpha(alpha), std::fmax(kMinCoatEta, clampEta(eta)), GMANColor()};
 }
 
 Lobe clampedDielectric(GMANColor const& reflectWeight, GMANColor const& transmitWeight, Real eta) {

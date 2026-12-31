@@ -60,7 +60,7 @@ inline std::string getStringParam(GMANParameterList const& pl, std::string_view 
 }
 
 // The index of refraction of a shader's coat: the inline-declared "float eta", kDefaultCoatEta when it is absent,
-// not finite or not above 0. gman::BSDFBuilder::addCoat clamps any other value to [0.01, 100].
+// not finite or not above 0. gman::BSDFBuilder::addCoat clamps any other value to [1, 100].
 inline gman::Real getEtaParam(GMANParameterList const& pl) {
   const auto eta = getFloatParam(pl, "eta", kDefaultCoatEta);
   if (!(std::isfinite(eta) && eta > gman::Real{0})) {

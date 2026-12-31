@@ -86,6 +86,9 @@ constexpr double kGrazingDegrees = 89.0;
 constexpr double kHeadOnDegrees = 0.0;
 constexpr double kReciprocityCosines[] = {0.03, 0.1, 0.35, 0.7, 1.0};
 constexpr double kReciprocityAzimuths[] = {0.0, 70.0, 180.0};
+constexpr gman::Real kSubUnitEta = 0.5f;
+constexpr gman::Real kSubUnitAlpha = 0.2f;
+constexpr double kSubUnitCosine = 0.9;
 // The eta, alpha and view cosine of the largest excess over 1 for eta from 1 to 3.
 constexpr gman::Real kExcessEta = 1.33f;
 constexpr gman::Real kExcessAlpha = 0.1f;
@@ -99,6 +102,7 @@ constexpr std::uint32_t kDimDeltaReports = 400u;
 constexpr std::uint32_t kDimPaired = 500u;
 constexpr std::uint32_t kDimSelection = 600u;
 constexpr std::uint32_t kDimExcessAlbedo = 700u;
+constexpr std::uint32_t kDimSubUnitAlbedo = 800u;
 
 GMANColor const kBlack(0.0f, 0.0f, 0.0f);
 GMANColor const kWhite(1.0f, 1.0f, 1.0f);
@@ -361,6 +365,10 @@ Albedo fresnelWeightedGgxAlbedo(gman::Real alpha, gman::Real eta, GMANVector con
 
 bool atMostCeiling(Albedo const& albedo) { return albedo.mean <= kAlbedoCeiling + kSigmaBound * albedo.error; }
 
+GMANVector directionAtCosine(double cosine) {
+  return direction(std::acos(cosine) * kDegreesPerHalfTurn / std::numbers::pi, 0.0);
+}
+
 gman::BSDF whiteUnderWhiteCoat(gman::Real alpha, gman::Real eta) {
   auto builder = gman::BSDFBuilder(kNormal);
   builder.addLambert(kWhite);
@@ -404,12 +412,18 @@ void checkAlbedo() {
     }
     ++alphaIndex;
   }
-  const auto wo = direction(std::acos(kExcessCosine) * kDegreesPerHalfTurn / std::numbers::pi, 0.0);
-  const auto excess = albedoBySampling(whiteUnderWhiteCoat(kExcessAlpha, kExcessEta), wo, kDimExcessAlbedo);
+  const auto excess = albedoBySampling(whiteUnderWhiteCoat(kExcessAlpha, kExcessEta), directionAtCosine(kExcessCosine),
+                                       kDimExcessAlbedo);
   check(atMostCeiling(excess),
         std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
                     "and a cosine of {}",
                     excess.mean, kExcessEta, kExcessAlpha, kExcessCosine));
+  const auto subUnit = albedoBySampling(whiteUnderWhiteCoat(kSubUnitAlpha, kSubUnitEta),
+                                        directionAtCosine(kSubUnitCosine), kDimSubUnitAlbedo);
+  check(atMostCeiling(subUnit),
+        std::format("C3: Lambert(1) under coat(1) returns {:.4f}, at most 1.001 within 5 sigma, at eta {}, alpha {} "
+                    "and a cosine of {}",
+                    subUnit.mean, kSubUnitEta, kSubUnitAlpha, kSubUnitCosine));
 }
 
 void checkDrawsReportEval() {
@@ -487,10 +501,10 @@ void checkClamps() {
   narrowOk = narrowOk && narrow.lobe(0).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(0).eta == 1.0f;
   narrowOk = narrowOk && narrow.lobe(1).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(1).eta == 1.0f;
   narrowOk = narrowOk && narrow.lobe(2).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(2).eta == 1.0f;
-  narrowOk = narrowOk && narrow.lobe(3).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(3).eta == 0.01f;
+  narrowOk = narrowOk && narrow.lobe(3).alpha == gman::BSDF::kMinGGXAlpha && narrow.lobe(3).eta == 1.0f;
   check(narrowOk,
         "C5: addCoat maps a NaN, zero or negative alpha to kMinGGXAlpha, a NaN, zero or negative eta to 1 and "
-        "eta 0.001 to 0.01");
+        "eta 0.001 to 1");
 
   auto fullBuilder = gman::BSDFBuilder(kNormal);
   for (auto i = std::size_t{0}; i < gman::BSDF::kMaxLobes; ++i) {

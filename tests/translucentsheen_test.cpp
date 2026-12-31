@@ -221,8 +221,10 @@ void checkCoatEta() {
   };
   const auto notANumber = std::numeric_limits<RtFloat>::quiet_NaN();
   EtaCase const cases[] = {
-      {std::nullopt, kDefaultEta, "absent"}, {RtFloat{1.33f}, RtFloat{1.33f}, "1.33"}, {notANumber, kDefaultEta, "NaN"},
-      {RtFloat{0}, kDefaultEta, "0"},        {RtFloat{-1}, kDefaultEta, "-1"},         {RtFloat{1000}, kMaxEta, "1000"},
+      {std::nullopt, kDefaultEta, "absent"}, {RtFloat{1.33f}, RtFloat{1.33f}, "1.33"},
+      {notANumber, kDefaultEta, "NaN"},      {RtFloat{0}, kDefaultEta, "0"},
+      {RtFloat{-1}, kDefaultEta, "-1"},      {RtFloat{0.5f}, RtFloat{1}, "0.5"},
+      {RtFloat{1000}, kMaxEta, "1000"},
   };
   for (auto const& each : cases) {
     auto settings = frontSettings();

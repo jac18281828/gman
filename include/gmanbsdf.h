@@ -380,10 +380,10 @@ public:
   // delta draw's included. Lobes added after the coat are not scaled. At eta
   // 1.5, F is 0.04 at a cosine of 1 and 1 at a cosine of 0. The coat loses
   // energy at grazing views. For eta from 1 to 3, a BSDF whose lobes beneath
-  // the coat reflect and transmit at most 1 returns at most 1.001; outside
-  // that range of eta it can return more. A coat does not enter rhoD, tauD or
-  // shadowTransmittance. tint clamps as addLambert's reflectance does, alpha
-  // as addGGX's and eta as addDielectric's.
+  // the coat reflect and transmit at most 1 returns at most 1.001; above 3 it
+  // can return more. A coat does not enter rhoD, tauD or shadowTransmittance.
+  // tint clamps as addLambert's reflectance does and alpha as addGGX's; eta
+  // clamps to [1, 100], a NaN, zero or negative eta stored as 1.
   void addCoat(GMANColor const& tint, Real alpha, Real eta);
 
   // A smooth dielectric interface: the BSDF's normal faces the side of

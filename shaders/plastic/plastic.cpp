@@ -58,7 +58,8 @@
  * vector of the view and light directions. The coat scales the Lambert lobe by
  * 1 - tint * F per channel, F there taken at the view. eta is a float
  * parameter that a scene declares inline, 1.5 by default and for a value that
- * is not finite or not above 0:
+ * is not finite or not above 0. A value above 0 and below 1 counts as 1, and
+ * the coat then reflects nothing:
  *
  *   Surface "plastic" "float eta" [1.33]
  *

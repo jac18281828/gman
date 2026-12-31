@@ -136,7 +136,11 @@ constexpr ClampedReal kBadAlphas[] = {
     {kNotANumber, gman::BSDF::kMinGGXAlpha}, {kInfinity, 1.0f},
 };
 constexpr gman::Real kInRangeEta = 1.5f;
-constexpr ClampedReal kBadEtas[] = {
+constexpr ClampedReal kBadCoatEtas[] = {
+    {0.0f, 1.0f},   {-2.0f, 1.0f}, {kNotANumber, 1.0f}, {1000.0f, 100.0f},
+    {0.001f, 1.0f}, {0.5f, 1.0f},  {kInfinity, 100.0f},
+};
+constexpr ClampedReal kBadDielectricEtas[] = {
     {0.0f, 1.0f}, {-2.0f, 1.0f}, {kNotANumber, 1.0f}, {1000.0f, 100.0f}, {0.001f, 0.01f}, {kInfinity, 100.0f},
 };
 
@@ -321,13 +325,20 @@ void checkClampedAlphas() {
   }
 }
 
+void checkClampedEta(Adder adder, ClampedReal const& bad) {
+  auto each = inRangeCaseOf(adder);
+  each.given.eta = bad.given;
+  each.stored.eta = bad.stored;
+  checkRecipe(std::format("with eta {}", bad.given), {each});
+}
+
 void checkClampedEtas() {
-  for (auto const& bad : kBadEtas) {
-    for (const auto adder : {Adder::coat, Adder::dielectric, Adder::dielectricShared}) {
-      auto each = inRangeCaseOf(adder);
-      each.given.eta = bad.given;
-      each.stored.eta = bad.stored;
-      checkRecipe(std::format("with eta {}", bad.given), {each});
+  for (auto const& bad : kBadCoatEtas) {
+    checkClampedEta(Adder::coat, bad);
+  }
+  for (auto const& bad : kBadDielectricEtas) {
+    for (const auto adder : {Adder::dielectric, Adder::dielectricShared}) {
+      checkClampedEta(adder, bad);
     }
   }
 }

@@ -549,7 +549,7 @@ void checkPaintedPlasticGGX() {
 }
 
 // plastic and paintedplastic store the coat's index from "float eta": 1.5
-// when absent, not finite or not above 0, otherwise clamped to at most 100.
+// when absent, not finite or not above 0, otherwise clamped to [1, 100].
 void checkCoatEta() {
   struct EtaCase {
     RtFloat supplied;
@@ -561,6 +561,7 @@ void checkCoatEta() {
                            {notANumber, kCoatEta, "NaN"},
                            {RtFloat{0}, kCoatEta, "0"},
                            {RtFloat{-1}, kCoatEta, "-1"},
+                           {RtFloat{0.5f}, RtFloat{1}, "0.5"},
                            {RtFloat{1000}, kMaxCoatEta, "1000"}};
   char const* const shaders[] = {"plastic", "paintedplastic"};
   const auto se = envWith(kCs, kOpaqueOs);
