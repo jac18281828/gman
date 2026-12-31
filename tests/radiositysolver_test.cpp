@@ -29,8 +29,9 @@
  * with and without absorption, shots in rounds, the time left, the shot cap, a
  * progress that rises, a dim cube beside a bright shape, light that grows, light
  * that leaks into a sealed cube, a shape listed twice, a card pasted on a wall,
- * a crate against a wall, faces that share an edge, a light that is not finite,
- * an element without area, and bitwise identity across worker counts. Area lamps: a
+ * a crate against a wall, faces that share an edge, a cloth card on a wall, the
+ * nodes on a crate's outline, a light that is not finite, an element without
+ * area, and bitwise identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -351,10 +352,25 @@ constexpr gman::WideReal kCrateTolerance = 0.01;
 
 // ---- Faces that share an edge ----
 
-// The closed cube with two triangles a face, diced at an edge that puts samples on the diagonals. Its bounce over
-// its closed form may differ this much from 1.
-constexpr RtFloat kSplitMaxEdge = 0.7f;
+// The closed cube with two triangles a face, diced at an edge that puts samples on the diagonals, where a ray onto a
+// sample meets the triangle listed first. Its bounce over its closed form may differ this much from 1.
+constexpr RtFloat kSplitMaxEdge = 0.95f;
 constexpr gman::WideReal kSplitTolerance = 0.06;
+
+// ---- A cloth card on a wall ----
+
+// A card of half edge kCubeEdge that reflects and transmits kClothShare, lit from before, where a square reflects
+// kRoundReflectance of the light back onto it, and behind it a black square. A wall kPastedGap beyond the card hides
+// the card's far side. The black square's glow and H_ind may differ by kTwinTolerance between the world with the wall
+// and the one without it.
+
+// ---- Nodes on a crate's outline ----
+
+// A closed cube of this half edge, elements of edge 1, holds a crate of half edge kInnerHalfEdge, listed first, that
+// covers the far wall's middle element. Each corner node of that element takes the mean H_ind of the three uncovered
+// elements around it, within this share.
+constexpr double kOutlineHalfEdge = 1.5;
+constexpr gman::WideReal kOutlineTolerance = 1e-5;
 
 // ---- The shot cap ----
 
@@ -1966,7 +1982,7 @@ void testLeakIntoASealedCube() {
         "sealed cube: light fainter than a Real's rounding takes few shots");
 }
 
-// The A_i-weighted H_ind and glow of the closed cube and the first cloth cube, and the solve's shots.
+// The A_i-weighted H_ind and glow of the elements a cloth test reads, and the solve's shots.
 struct ClothSolve {
   gman::WideReal indirect = 0;
   gman::WideReal glow = 0;
@@ -2081,8 +2097,8 @@ void testSplitFaces() {
   auto builder = gman::WorldBuilder();
   for (auto const& face : cube.ofType<GMANRayPolygon>()) {
     auto const& corners = face.getOuterLoop();
+    builder.add(polygon({corners[3], corners[0], corners[2]}, appearance));
     builder.add(polygon({corners[0], corners[1], corners[2]}, appearance));
-    builder.add(polygon({corners[0], corners[2], corners[3]}, appearance));
   }
   const auto solution = solveRoundWorld(std::move(builder), kSplitMaxEdge);
   report("split faces", solution);
@@ -2090,6 +2106,95 @@ void testSplitFaces() {
   std::printf("split faces: H_ind power over its closed form %.4f\n", bounce);
   check(relativeError(bounce, 1) < kSplitTolerance,
         "split faces: samples on the edge two faces share send all their light on");
+}
+
+// What the black square takes through the cloth card, with the wall behind the card or without it.
+ClothSolve solveClothCard(bool onAWall) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto wallDepth = kSphereCentreZ + kCubeEdge;
+  auto builder = gman::WorldBuilder();
+  const auto add = [&](double depth) {
+    builder.add(polygon(squareXY(-kCubeEdge, kCubeEdge, -kCubeEdge, kCubeEdge, depth), opaqueAppearance({&light})));
+  };
+  add(wallDepth + kCubeEdge);
+  add(wallDepth - kPastedGap);
+  add(kSphereCentreZ - kCubeEdge);
+  if (onAWall) {
+    add(wallDepth);
+  }
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kOneElementEdge);
+
+  const auto count = mesh.getElementCount();
+  auto reflectance = uniformReflectance(count, kRoundReflectance);
+  reflectance[0] = GMANColor();
+  reflectance[1] = uniformReflectance(1, kClothShare).front();
+  auto transmittance = std::vector<GMANColor>(count);
+  transmittance[1] = reflectance[1];
+  const auto solution = solveSerial(mesh, occluder, reflectance, transmittance);
+  report(onAWall ? "cloth card on a wall" : "bare cloth card", solution);
+  return {areaSum(solution, 1, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); }),
+          areaSum(solution, 1, [&](std::size_t e, GMANRadiositySide side) { return solution.getGlow(e, side); }),
+          solution.getShotCount()};
+}
+
+void testClothCardOnAWall() {
+  const auto bare = solveClothCard(false);
+  const auto walled = solveClothCard(true);
+  std::printf("cloth card: H_ind power %.6g and glow %.6g bare, %.6g and %.6g on a wall\n", bare.indirect, bare.glow,
+              walled.indirect, walled.glow);
+  check(bare.glow > 0 && relativeError(walled.glow, bare.glow) < kTwinTolerance,
+        "cloth card on a wall: it passes on its lamp's light as a bare card does");
+  check(bare.indirect > 0 && relativeError(walled.indirect, bare.indirect) < kTwinTolerance,
+        "cloth card on a wall: it passes on bounce light as a bare card does");
+}
+
+void testNodesOnACratesOutline() {
+  const auto light = pointLight(GMANPoint(-1.0f, -1.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto appearance = opaqueAppearance({&light});
+  const auto wallDepth = kSphereCentreZ + kOutlineHalfEdge;
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kInnerHalfEdge, wallDepth - kInnerHalfEdge, appearance);
+  addCube(builder, kOutlineHalfEdge, kSphereCentreZ, appearance);
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kUnitElementEdge);
+  const auto count = mesh.getElementCount();
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, kRoundReflectance));
+  report("crate outline", solution);
+
+  const auto middle = GMANPoint(0.0f, 0.0f, (RtFloat)wallDepth);
+  auto covered = kBoxElements;
+  while (covered < count && gman::magnitude(GMANVector(middle, mesh.getElement(covered).centre)) > kInnerHalfEdge) {
+    ++covered;
+  }
+  check(covered < count, "crate outline: the far wall has an element under the crate");
+  if (covered == count) {
+    return;
+  }
+  const auto side = sideFacing(mesh, covered, GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ));
+  for (const auto node : mesh.getElement(covered).corners) {
+    auto sum = gman::WideReal{0};
+    auto area = gman::WideReal{0};
+    for (auto e = kBoxElements; e < count; ++e) {
+      auto const& corners = mesh.getElement(e).corners;
+      if (e != covered && std::ranges::find(corners, node) != corners.end()) {
+        sum += gman::WideReal{solution.getArea(e)} * solution.getIndirect(e, side).getRed();
+        area += solution.getArea(e);
+      }
+    }
+    const auto taken = solution.getNodeIndirect(node, side).getRed();
+    std::printf("crate outline: node %zu takes %.6g, the uncovered elements around it %.6g\n", node, taken, sum / area);
+    check(sum > 0 && relativeError(taken, sum / area) < kOutlineTolerance,
+          "crate outline: a node takes the mean of the uncovered elements around it");
+  }
 }
 
 // The closed box of four elements a face, listed from each corner in turn.
@@ -2965,6 +3070,8 @@ int main() {
   testPastedCard();
   testCrateAgainstAWall();
   testSplitFaces();
+  testClothCardOnAWall();
+  testNodesOnACratesOutline();
   testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();
