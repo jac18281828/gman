@@ -1465,24 +1465,14 @@ void testNoDirectPower() {
 
 // The message of the GMANError that solve throws for these arguments, empty where it throws none.
 std::string rejection(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                      std::vector<GMANColor> const& reflectance, std::size_t samples) {
+                      std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
+                      std::size_t samples = GMANRadiositySolver::kDefaultSamples) {
   try {
-    GMANRadiositySolver().solve(mesh, occluder, reflectance, samples, 1);
+    GMANRadiositySolver().solve(mesh, occluder, reflectance, transmittance, samples, 1);
   } catch (GMANError const& error) {
     return error.getMessage();
   }
   return {};
-}
-
-// True when solve throws GMANError for this transmittance beside a valid reflectance.
-bool rejectsTransmittance(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
-                          std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance) {
-  try {
-    solveSerial(mesh, occluder, reflectance, transmittance);
-  } catch (GMANError const&) {
-    return true;
-  }
-  return false;
 }
 
 void testRejectsBadInput() {
@@ -1502,30 +1492,34 @@ void testRejectsBadInput() {
   tooBright[1] = GMANColor(0.5f, 1.5f, 0.5f);
   auto negative = valid;
   negative[0] = GMANColor(0.5f, 0.5f, -0.1f);
+  const auto noTransmission = uniformReflectance(count, 0.0);
 
-  const auto outOfRange = std::string("a surface's reflectance is outside [0, 1]");
+  const auto reflectanceOutOfRange = std::string("a surface's reflectance is outside [0, 1]");
   const auto unevenRoot = std::string("samples must be a perfect square with an even root");
-  check(rejection(mesh, occluder, valid, 16).empty() && rejection(mesh, occluder, valid, 4).empty(),
+  check(rejection(mesh, occluder, valid, noTransmission).empty() &&
+            rejection(mesh, occluder, valid, noTransmission, 4).empty(),
         "bad input: valid reflectance and sample counts solve");
-  check(rejection(mesh, occluder, uniformReflectance(count + 1, 0.5), 16) == "one reflectance per element",
+  check(rejection(mesh, occluder, uniformReflectance(count + 1, 0.5), noTransmission) == "one reflectance per element",
         "bad input: a reflectance count mismatch throws, naming the count");
-  check(rejection(mesh, occluder, tooBright, 16) == outOfRange && rejection(mesh, occluder, negative, 16) == outOfRange,
+  check(rejection(mesh, occluder, tooBright, noTransmission) == reflectanceOutOfRange &&
+            rejection(mesh, occluder, negative, noTransmission) == reflectanceOutOfRange,
         "bad input: a reflectance channel outside [0, 1] throws, naming the range");
-  check(rejection(mesh, occluder, valid, 9) == unevenRoot && rejection(mesh, occluder, valid, 15) == unevenRoot &&
-            rejection(mesh, occluder, valid, 0) == unevenRoot,
+  check(rejection(mesh, occluder, valid, noTransmission, 9) == unevenRoot &&
+            rejection(mesh, occluder, valid, noTransmission, 15) == unevenRoot &&
+            rejection(mesh, occluder, valid, noTransmission, 0) == unevenRoot,
         "bad input: a sample count that is not a square of an even root throws, naming the rule");
 
-  const auto noTransmission = uniformReflectance(count, 0.0);
   auto transmitsTooMuch = noTransmission;
   transmitsTooMuch[1] = GMANColor(0.5f, 1.5f, 0.5f);
   auto transmitsNegative = noTransmission;
   transmitsNegative[0] = GMANColor(0.5f, 0.5f, -0.1f);
-  check(!rejectsTransmittance(mesh, occluder, valid, noTransmission), "bad input: a valid transmittance solves");
-  check(rejectsTransmittance(mesh, occluder, valid, uniformReflectance(count + 1, 0.0)),
-        "bad input: a transmittance count mismatch throws");
-  check(rejectsTransmittance(mesh, occluder, valid, transmitsTooMuch) &&
-            rejectsTransmittance(mesh, occluder, valid, transmitsNegative),
-        "bad input: a transmittance channel outside [0, 1] throws");
+  const auto transmittanceOutOfRange = std::string("a surface's transmittance is outside [0, 1]");
+  check(rejection(mesh, occluder, valid, noTransmission).empty(), "bad input: a valid transmittance solves");
+  check(rejection(mesh, occluder, valid, uniformReflectance(count + 1, 0.0)) == "one transmittance per element",
+        "bad input: a transmittance count mismatch throws, naming the count");
+  check(rejection(mesh, occluder, valid, transmitsTooMuch) == transmittanceOutOfRange &&
+            rejection(mesh, occluder, valid, transmitsNegative) == transmittanceOutOfRange,
+        "bad input: a transmittance channel outside [0, 1] throws, naming the range");
 }
 
 // A closed box of polygons lit by a point light inside it, a sphere that

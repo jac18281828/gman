@@ -123,6 +123,9 @@ constexpr RtFloat kThinPolygonLength = 200.0f;
 constexpr RtFloat kThinPolygonWidth = 0.01f;
 constexpr RtFloat kWideCylinderRadius = 25.0f;
 constexpr RtFloat kWideCylinderHeight = 0.5f;
+
+// ---- A reflectance out of range ----
+
 constexpr char const* kOutOfRangeWarning =
     "Radiosity: a surface's reflectance is outside [0, 1]; this frame has no bounce light.";
 
