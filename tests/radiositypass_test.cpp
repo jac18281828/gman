@@ -237,6 +237,19 @@ std::size_t countOccurrences(std::string const& haystack, std::string const& nee
   return count;
 }
 
+// What prepare() logs for these arguments.
+std::string prepareLog(GMANRadiosityPass& pass, GMANWorld const& world, GMANRayOccluder const& occluder,
+                       GMANOptions const& options) {
+  const auto logPath = std::string("radiositypass_prepare.log");
+  std::remove(logPath.c_str());
+  setLogFile(logPath.c_str());
+  setScreenOutput(false);
+  pass.prepare(world, occluder, options);
+  setLogFile("/dev/null");
+  setScreenOutput(true);
+  return readFile(logPath);
+}
+
 // ---- In-test shaders ----
 
 // Varies with (s, t) so a hit's albedo depends on where it lands, in
@@ -729,15 +742,7 @@ void testOutOfRangeAlbedoAnswersBlack(FloorAlbedoShader const& floorShader, Cons
   auto options = GMANOptions();
   options.setRadiosityElementSize(kSizeUnderTest);
 
-  const auto logPath = std::string("radiositypass_albedo.log");
-  std::remove(logPath.c_str());
-  setLogFile(logPath.c_str());
-  setScreenOutput(false);
-  pass.prepare(fixture->world, fixture->occluder, options);
-  setLogFile("/dev/null");
-  setScreenOutput(true);
-
-  const auto log = readFile(logPath);
+  const auto log = prepareLog(pass, fixture->world, fixture->occluder, options);
   check(countOccurrences(log, kOutOfRangeWarning) == 1, "out-of-range albedo: prepare() logs the warning once");
   check(countOccurrences(log, "Radiosity: ") + countOccurrences(log, "radiosity: ") == 1,
         "out-of-range albedo: the log holds the prefix once");
@@ -957,22 +962,16 @@ PairAnswer pairAnswer(std::vector<GMANLight const*> const& lights, GMANLight con
   bvh.build(world);
   const auto occluder = GMANRayOccluder(bvh);
 
-  const auto logPath = std::string("radiositypass_pair.log");
-  std::remove(logPath.c_str());
-  setLogFile(logPath.c_str());
-  setScreenOutput(false);
   auto pass = GMANRadiosityPass();
   auto options = GMANOptions();
   options.setRadiosityElementSize(kPairElementSize);
-  pass.prepare(world, occluder, options);
-  setLogFile("/dev/null");
-  setScreenOutput(true);
+  const auto log = prepareLog(pass, world, occluder, options);
 
   const auto ray = GMANRay(GMANPoint(0.9f, 0.9f, kLampDepth), GMANVector(0.0f, 0.0f, 1.0f));
   auto hit = GMANHit();
   auto const* hitPrimitive = static_cast<GMANRayPrimitive const*>(nullptr);
   check(bvh.nearestHit(ray, hit, hitPrimitive), "pair: the ray hits the farther square");
-  return {readFile(logPath), pass.irradiance(hit, ray.getDirection())};
+  return {log, pass.irradiance(hit, ray.getDirection())};
 }
 
 // ---- check 10: the pass bounces a lamp's light, and warns once when light misses every diffuse surface ----
@@ -1053,22 +1052,14 @@ void testOpacityScalesReflectance() {
 // exactly one warning naming elementsize; the size-set fixture logs none
 // ----
 void testCapWarnings(MainFixture& fixture) {
-  const auto logPath = std::string("radiositypass_cap.log");
-
   // The size-set main fixture: no capped primitive, so no such warning.
   {
-    std::remove(logPath.c_str());
-    setLogFile(logPath.c_str());
-    setScreenOutput(false);
     auto pass = GMANRadiosityPass();
     auto options = GMANOptions();
     options.setRadiosityElementSize(kSizeUnderTest);
-    pass.prepare(fixture.world, fixture.occluder, options);
-    setLogFile("/dev/null");
-    setScreenOutput(true);
+    const auto log = prepareLog(pass, fixture.world, fixture.occluder, options);
+    check(countOccurrences(log, "elementsize") == 0, "cap warnings: the size-set fixture logs no such warning");
   }
-  const auto sizeSetLog = readFile(logPath);
-  check(countOccurrences(sizeSetLog, "elementsize") == 0, "cap warnings: the size-set fixture logs no such warning");
 
   // World A: two thin, long polygons -- the polygon cap path alone.
   {
@@ -1091,17 +1082,10 @@ void testCapWarnings(MainFixture& fixture) {
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
-    std::remove(logPath.c_str());
-    setLogFile(logPath.c_str());
-    setScreenOutput(false);
     auto pass = GMANRadiosityPass();
     auto options = GMANOptions();
     options.setRadiosityElementSize(kCapElementSize);
-    pass.prepare(world, occluder, options);
-    setLogFile("/dev/null");
-    setScreenOutput(true);
-
-    const auto log = readFile(logPath);
+    const auto log = prepareLog(pass, world, occluder, options);
     check(countOccurrences(log, "elementsize") == 1,
           "cap warnings: the thin-polygon world logs exactly one warning naming elementsize");
   }
@@ -1124,17 +1108,10 @@ void testCapWarnings(MainFixture& fixture) {
     bvh.build(world);
     const auto occluder = GMANRayOccluder(bvh);
 
-    std::remove(logPath.c_str());
-    setLogFile(logPath.c_str());
-    setScreenOutput(false);
     auto pass = GMANRadiosityPass();
     auto options = GMANOptions();
     options.setRadiosityElementSize(kCapElementSize);
-    pass.prepare(world, occluder, options);
-    setLogFile("/dev/null");
-    setScreenOutput(true);
-
-    const auto log = readFile(logPath);
+    const auto log = prepareLog(pass, world, occluder, options);
     check(countOccurrences(log, "elementsize") == 1,
           "cap warnings: the wide-cylinder world logs exactly one warning naming elementsize");
   }
