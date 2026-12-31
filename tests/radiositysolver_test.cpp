@@ -1498,7 +1498,7 @@ void testRejectsBadInput() {
   const auto unevenRoot = std::string("samples must be a perfect square with an even root");
   check(rejection(mesh, occluder, valid, noTransmission).empty() &&
             rejection(mesh, occluder, valid, noTransmission, 4).empty(),
-        "bad input: valid reflectance and sample counts solve");
+        "bad input: valid reflectance, transmittance and sample counts solve");
   check(rejection(mesh, occluder, uniformReflectance(count + 1, 0.5), noTransmission) == "one reflectance per element",
         "bad input: a reflectance count mismatch throws, naming the count");
   check(rejection(mesh, occluder, tooBright, noTransmission) == reflectanceOutOfRange &&
@@ -1509,12 +1509,19 @@ void testRejectsBadInput() {
             rejection(mesh, occluder, valid, noTransmission, 0) == unevenRoot,
         "bad input: a sample count that is not a square of an even root throws, naming the rule");
 
+  auto opaqueRejects = false;
+  try {
+    GMANRadiositySolver().solve(mesh, occluder, valid, 9, 1);
+  } catch (GMANError const&) {
+    opaqueRejects = true;
+  }
+  check(opaqueRejects, "bad input: a solve without a transmittance takes the caller's sample count");
+
   auto transmitsTooMuch = noTransmission;
   transmitsTooMuch[1] = GMANColor(0.5f, 1.5f, 0.5f);
   auto transmitsNegative = noTransmission;
   transmitsNegative[0] = GMANColor(0.5f, 0.5f, -0.1f);
   const auto transmittanceOutOfRange = std::string("a surface's transmittance is outside [0, 1]");
-  check(rejection(mesh, occluder, valid, noTransmission).empty(), "bad input: a valid transmittance solves");
   check(rejection(mesh, occluder, valid, uniformReflectance(count + 1, 0.0)) == "one transmittance per element",
         "bad input: a transmittance count mismatch throws, naming the count");
   check(rejection(mesh, occluder, valid, transmitsTooMuch) == transmittanceOutOfRange &&
