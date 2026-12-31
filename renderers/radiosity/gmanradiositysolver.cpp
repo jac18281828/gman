@@ -99,7 +99,7 @@ constexpr gman::Real kOneSampleReaches{4};
 // The spots where a ray tests whether a point is exposed, in self-shadow offsets along the two tangents of
 // its surface. Three lie kSpotReach out, clear of the rounding at an edge, and a third of a turn apart, so
 // that from a point on a straight edge one leads into the surface. The point itself comes last, for a
-// surface that curves away from all three.
+// surface too small or too curved for the three to reach.
 constexpr auto kSpotReach = gman::Real{16};
 constexpr auto kSpotSide = kSpotReach / 2 * std::numbers::sqrt3_v<gman::Real>;
 constexpr std::array<std::array<gman::Real, 2>, 4> kSpots{

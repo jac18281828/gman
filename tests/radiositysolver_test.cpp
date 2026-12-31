@@ -369,7 +369,8 @@ constexpr gman::WideReal kSplitTolerance = 0.06;
 // A card of half edge kCubeEdge that reflects and transmits kClothShare, lit from before, where a square reflects
 // kRoundReflectance of the light back onto it, and behind it a black square. A wall kPastedGap beyond the card hides
 // the card's far side. The black square's glow and H_ind may differ by kTwinTolerance between the world with the wall
-// and the one without it.
+// and the one without it: the wall stands between the square and the card, yet passes the card's light, because a walk
+// from the square stops short of the card by more than kPastedGap.
 
 // ---- Nodes on a crate's outline ----
 
