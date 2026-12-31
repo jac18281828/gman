@@ -335,6 +335,13 @@ constexpr double kInnerHalfEdge = 0.5;
 constexpr double kClothShare = 0.3;
 constexpr gman::WideReal kTwinTolerance = 1e-5;
 
+// ---- A small sphere listed twice ----
+
+// A sphere of this radius at this depth, lit from its centre, so small for its depth that it curves away from
+// the rays beside a point. Listed twice, it bounces the light of one within kTwinTolerance.
+constexpr double kSmallRadius = 0.1;
+constexpr double kSmallDepth = 1000.0;
+
 // ---- A card pasted on part of a wall ----
 
 // A card of half edge kInnerHalfEdge this far inside the middle of the closed cube's far wall, a few units in the
@@ -2037,6 +2044,29 @@ GMANRadiositySolution solveRoundWorld(gman::WorldBuilder builder, RtFloat maxEdg
   return solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), kRoundReflectance));
 }
 
+// The A_i-weighted H_ind of the first of copies small spheres in one place, and the solve's shots.
+std::pair<gman::WideReal, std::size_t> solveSmallSpheres(std::size_t copies) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSmallDepth), 1.0);
+  auto builder = gman::WorldBuilder();
+  for (auto copy = std::size_t{0}; copy < copies; ++copy) {
+    builder.add(sphereAt(kSmallRadius, kSmallDepth, opaqueAppearance({&light})));
+  }
+  const auto solution = solveRoundWorld(std::move(builder), kOneElementEdge);
+  report(copies == 1 ? "small sphere listed once" : "small sphere listed twice", solution);
+  const auto once = solution.getElementCount() / copies;
+  return {areaSum(solution, once, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); }),
+          solution.getShotCount()};
+}
+
+void testSmallSphereListedTwice() {
+  const auto [once, onceShots] = solveSmallSpheres(1);
+  const auto [twice, twiceShots] = solveSmallSpheres(2);
+  std::printf("small sphere: H_ind power %.6g once, %.6g twice\n", once, twice);
+  check(once > 0 && relativeError(twice, once) < kTwinTolerance,
+        "small sphere listed twice: it bounces its light as one sphere does");
+  check(twiceShots == onceShots, "small sphere listed twice: it takes the shots of one sphere");
+}
+
 void testPastedCard() {
   const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
   auto builder = gman::WorldBuilder();
@@ -3067,6 +3097,7 @@ int main() {
   testGrowingLightOverflows();
   testLeakIntoASealedCube();
   testShapeListedTwice();
+  testSmallSphereListedTwice();
   testPastedCard();
   testCrateAgainstAWall();
   testSplitFaces();

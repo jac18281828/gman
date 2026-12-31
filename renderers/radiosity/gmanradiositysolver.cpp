@@ -96,13 +96,14 @@ constexpr gman::Real kOpenTransmission{0.5};
 constexpr gman::Real kAllSamplesReaches{2};
 constexpr gman::Real kOneSampleReaches{4};
 
-// The spots beside a point where a ray tests whether it is exposed, in self-shadow offsets along the two
-// tangents of its surface: kSpotReach out, clear of the rounding at an edge, and a third of a turn apart,
-// so that from a point on a straight edge one spot leads into the surface.
+// The spots where a ray tests whether a point is exposed, in self-shadow offsets along the two tangents of
+// its surface. Three lie kSpotReach out, clear of the rounding at an edge, and a third of a turn apart, so
+// that from a point on a straight edge one leads into the surface. The point itself comes last, for a
+// surface that curves away from all three.
 constexpr auto kSpotReach = gman::Real{16};
 constexpr auto kSpotSide = kSpotReach / 2 * std::numbers::sqrt3_v<gman::Real>;
-constexpr std::array<std::array<gman::Real, 2>, 3> kSpots{
-    {{kSpotReach, 0}, {-kSpotReach / 2, kSpotSide}, {-kSpotReach / 2, -kSpotSide}}};
+constexpr std::array<std::array<gman::Real, 2>, 4> kSpots{
+    {{kSpotReach, 0}, {-kSpotReach / 2, kSpotSide}, {-kSpotReach / 2, -kSpotSide}, {0, 0}}};
 
 // The samples each receiving point takes of a shooter's 4 x 4, numbered row by row, the one it takes
 // alone first. No two points share a sample. Each point's four hold one of every row and column, and
@@ -198,8 +199,9 @@ gman::WideReal total(std::vector<gman::Real> const& areas) {
 }
 
 // Whether, from just off the side of point's surface that outward names, a ray meets the point's own
-// primitive first. The first of kSpots that lies over that primitive decides, since a ray onto the point
-// itself can meet a neighbour across an edge. A point with no such spot is exposed.
+// primitive first. The first of kSpots whose ray reaches that primitive decides. The point itself is the
+// last of them, since a ray onto it can meet a neighbour across an edge. A point whose primitive none of
+// those rays reaches is exposed.
 bool isExposed(GMANRayBVH const& bvh, gman::RadiositySample const& point, GMANVector const& outward) {
   auto const& own = *point.primitive;
   const auto lifted = gman::offsetOrigin(point.P, outward, outward, own.getMagnitude());
