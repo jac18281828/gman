@@ -28,8 +28,9 @@
  * strong direct light, the stop
  * with and without absorption, shots in rounds, the time left, the shot cap, a
  * progress that rises, a dim cube beside a bright shape, light that grows, light
- * that leaks into a sealed cube, a light that is not finite, an element without
- * area, and bitwise identity across worker counts. Area lamps: a
+ * that leaks into a sealed cube, a shape listed twice, a card pasted on a wall,
+ * a crate against a wall, faces that share an edge, a light that is not finite,
+ * an element without area, and bitwise identity across worker counts. Area lamps: a
  * sphere lamp in a closed sphere, a disk lamp near a floor, a tilted
  * polygon lamp, a lamp behind a plate, two coloured lamps beside a point
  * light, worker identity and the progress lines. Cloth: a diffuse
@@ -322,6 +323,38 @@ constexpr double kOverflowIntensity = 1e30;
 constexpr double kSealedReflectance = 0.9;
 constexpr double kLeakShare = 1e-9;
 constexpr std::size_t kSealedShotLimit = 30;
+
+// ---- A shape listed twice ----
+
+// A cloth cube of half edge kInnerHalfEdge in the closed cube, both lit from their centre. Every face reflects
+// kClothShare and a cloth face transmits as much. The A_i-weighted H_ind and glow of the closed cube and one
+// cloth cube may differ this much between the world that lists the cloth cube once and the one that lists it
+// twice.
+constexpr double kInnerHalfEdge = 0.5;
+constexpr double kClothShare = 0.3;
+constexpr gman::WideReal kTwinTolerance = 1e-5;
+
+// ---- A card pasted on part of a wall ----
+
+// A card of half edge kInnerHalfEdge this far inside the middle of the closed cube's far wall, a few units in the
+// last place of the wall's depth. The cube's bounce over its closed form may differ this much from 1.
+constexpr double kPastedGap = 2e-6;
+constexpr gman::WideReal kPastedTolerance = 0.02;
+
+// ---- A crate against a wall ----
+
+// A crate of half edge kInnerHalfEdge against the middle of the closed cube's far wall covers a quarter of each of
+// the wall's four elements, and the light beside the crate leaves what it covers dark. The A_i-weighted H_ind of
+// all but the far wall's plane may differ this much between the world that lists the crate first and the one that
+// lists it last.
+constexpr gman::WideReal kCrateTolerance = 0.01;
+
+// ---- Faces that share an edge ----
+
+// The closed cube with two triangles a face, diced at an edge that puts samples on the diagonals. Its bounce over
+// its closed form may differ this much from 1.
+constexpr RtFloat kSplitMaxEdge = 0.7f;
+constexpr gman::WideReal kSplitTolerance = 0.06;
 
 // ---- The shot cap ----
 
@@ -1933,6 +1966,132 @@ void testLeakIntoASealedCube() {
         "sealed cube: light fainter than a Real's rounding takes few shots");
 }
 
+// The A_i-weighted H_ind and glow of the closed cube and the first cloth cube, and the solve's shots.
+struct ClothSolve {
+  gman::WideReal indirect = 0;
+  gman::WideReal glow = 0;
+  std::size_t shots = 0;
+};
+
+ClothSolve solveClothCubes(std::size_t copies) {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  for (auto copy = std::size_t{0}; copy < copies; ++copy) {
+    addCube(builder, kInnerHalfEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  }
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kOneElementEdge);
+
+  const auto count = mesh.getElementCount();
+  auto transmittance = uniformReflectance(count, kClothShare);
+  std::fill_n(transmittance.begin(), kBoxElements, GMANColor());
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, kClothShare), transmittance);
+  report(copies == 1 ? "cloth cube listed once" : "cloth cube listed twice", solution);
+  const auto once = 2 * kBoxElements;
+  return {areaSum(solution, once, [&](std::size_t e, GMANRadiositySide side) { return solution.getIndirect(e, side); }),
+          areaSum(solution, once, [&](std::size_t e, GMANRadiositySide side) { return solution.getGlow(e, side); }),
+          solution.getShotCount()};
+}
+
+void testShapeListedTwice() {
+  const auto once = solveClothCubes(1);
+  const auto twice = solveClothCubes(2);
+  std::printf("listed twice: H_ind power %.6g and glow %.6g once, %.6g and %.6g twice\n", once.indirect, once.glow,
+              twice.indirect, twice.glow);
+  check(once.glow > 0 && relativeError(twice.glow, once.glow) < kTwinTolerance,
+        "listed twice: a cloth cube passes its light on once");
+  check(relativeError(twice.indirect, once.indirect) < kTwinTolerance,
+        "listed twice: a cloth cube bounces its light as one cube does");
+  check(twice.shots == once.shots, "listed twice: a cloth cube takes the shots of one cube");
+}
+
+// The world of builder, its elements' edges at most maxEdge, solved at kRoundReflectance.
+GMANRadiositySolution solveRoundWorld(gman::WorldBuilder builder, RtFloat maxEdge) {
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, maxEdge);
+  return solveSerial(mesh, occluder, uniformReflectance(mesh.getElementCount(), kRoundReflectance));
+}
+
+void testPastedCard() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  auto builder = gman::WorldBuilder();
+  addCube(builder, kCubeEdge, kSphereCentreZ, opaqueAppearance({&light}));
+  builder.add(polygon(squareXY(-kInnerHalfEdge, kInnerHalfEdge, -kInnerHalfEdge, kInnerHalfEdge,
+                               kSphereCentreZ + kCubeEdge - kPastedGap),
+                      opaqueAppearance({&light})));
+  const auto solution = solveRoundWorld(std::move(builder), kUnitElementEdge);
+  report("pasted card", solution);
+  const auto bounce = closedCubeBounce(solution, kRoundElements);
+  std::printf("pasted card: H_ind power over its closed form %.4f\n", bounce);
+  check(relativeError(bounce, 1) < kPastedTolerance,
+        "pasted card: a card on part of a wall leaves a closed cube its rho H_d / (1 - rho)");
+}
+
+// The A_i-weighted H_ind of every element of the closed cube and the crate that lies outside the far wall's plane.
+gman::WideReal crateBounce(bool crateFirst) {
+  const auto light = pointLight(GMANPoint(-0.8f, -0.75f, 5.2f), 1.0);
+  const auto appearance = opaqueAppearance({&light});
+  const auto wallDepth = kSphereCentreZ + kCubeEdge;
+  auto builder = gman::WorldBuilder();
+  if (crateFirst) {
+    addCube(builder, kInnerHalfEdge, wallDepth - kInnerHalfEdge, appearance);
+  }
+  addCube(builder, kCubeEdge, kSphereCentreZ, appearance);
+  if (!crateFirst) {
+    addCube(builder, kInnerHalfEdge, wallDepth - kInnerHalfEdge, appearance);
+  }
+  auto bvh = GMANRayBVH();
+  const auto world = std::move(builder).freeze();
+  bvh.build(world);
+  const auto occluder = GMANRayOccluder(bvh);
+  auto mesh = GMANRadiosityMesh();
+  mesh.build(world, kUnitElementEdge);
+
+  const auto count = mesh.getElementCount();
+  const auto solution = solveSerial(mesh, occluder, uniformReflectance(count, kRoundReflectance));
+  report(crateFirst ? "crate listed first" : "crate listed last", solution);
+  return areaSum(solution, count, [&](std::size_t e, GMANRadiositySide side) {
+    return mesh.getElement(e).centre.getZ() < wallDepth ? solution.getIndirect(e, side) : GMANColor();
+  });
+}
+
+void testCrateAgainstAWall() {
+  const auto first = crateBounce(true);
+  const auto last = crateBounce(false);
+  std::printf("crate against a wall: H_ind power %.6g listed first, %.6g listed last\n", first, last);
+  check(relativeError(first, last) < kCrateTolerance,
+        "crate against a wall: the wall sends on what lands beside the crate, whichever is listed first");
+}
+
+void testSplitFaces() {
+  const auto light = pointLight(GMANPoint(0.0f, 0.0f, (RtFloat)kSphereCentreZ), 1.0);
+  const auto appearance = opaqueAppearance({&light});
+  auto whole = gman::WorldBuilder();
+  addCube(whole, kCubeEdge, kSphereCentreZ, appearance);
+  const auto cube = std::move(whole).freeze();
+  auto builder = gman::WorldBuilder();
+  for (auto const& face : cube.ofType<GMANRayPolygon>()) {
+    auto const& corners = face.getOuterLoop();
+    builder.add(polygon({corners[0], corners[1], corners[2]}, appearance));
+    builder.add(polygon({corners[0], corners[2], corners[3]}, appearance));
+  }
+  const auto solution = solveRoundWorld(std::move(builder), kSplitMaxEdge);
+  report("split faces", solution);
+  const auto bounce = closedCubeBounce(solution, solution.getElementCount());
+  std::printf("split faces: H_ind power over its closed form %.4f\n", bounce);
+  check(relativeError(bounce, 1) < kSplitTolerance,
+        "split faces: samples on the edge two faces share send all their light on");
+}
+
 // The closed box of four elements a face, listed from each corner in turn.
 void testCornerOrder() {
   auto bounces = std::vector<gman::WideReal>();
@@ -2802,6 +2961,10 @@ int main() {
   testGrowingCubesAtShotCap();
   testGrowingLightOverflows();
   testLeakIntoASealedCube();
+  testShapeListedTwice();
+  testPastedCard();
+  testCrateAgainstAWall();
+  testSplitFaces();
   testLightNotFinite();
   testCardOutsideSphere();
   testRejectsBadInput();

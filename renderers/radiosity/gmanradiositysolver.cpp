@@ -45,10 +45,13 @@
 #include "gmanlog.h"
 #include "gmannormal.h"
 #include "gmanparallel.h"
+#include "gmanpoint.h"
 #include "gmanprogresspace.h"
 #include "gmanradiositygrouping.h"
 #include "gmanradiositymesh.h"
 #include "gmanradiositysolver.h"
+#include "gmanray.h"
+#include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
 #include "gmanraypolygon.h"
 #include "gmanrayprimitive.h"
@@ -92,6 +95,14 @@ constexpr gman::Real kOpenTransmission{0.5};
 // one sample of one farther than kOneSampleReaches.
 constexpr gman::Real kAllSamplesReaches{2};
 constexpr gman::Real kOneSampleReaches{4};
+
+// The spots beside a point where a ray tests whether it is exposed, in self-shadow offsets along the two
+// tangents of its surface: kSpotReach out, clear of the rounding at an edge, and a third of a turn apart,
+// so that from a point on a straight edge one spot leads into the surface.
+constexpr auto kSpotReach = gman::Real{16};
+constexpr auto kSpotSide = kSpotReach / 2 * std::numbers::sqrt3_v<gman::Real>;
+constexpr std::array<std::array<gman::Real, 2>, 3> kSpots{
+    {{kSpotReach, 0}, {-kSpotReach / 2, kSpotSide}, {-kSpotReach / 2, -kSpotSide}}};
 
 // The samples each receiving point takes of a shooter's 4 x 4, numbered row by row, the one it takes
 // alone first. No two points share a sample. Each point's four hold one of every row and column, and
@@ -186,11 +197,44 @@ gman::WideReal total(std::vector<gman::Real> const& areas) {
   return std::accumulate(areas.begin(), areas.end(), gman::WideReal{0});
 }
 
+// Whether, from just off the side of point's surface that outward names, a ray meets the point's own
+// primitive first. The first of kSpots that lies over that primitive decides, since a ray onto the point
+// itself can meet a neighbour across an edge. A point with no such spot is exposed.
+bool isExposed(GMANRayBVH const& bvh, gman::RadiositySample const& point, GMANVector const& outward) {
+  auto const& own = *point.primitive;
+  const auto lifted = gman::offsetOrigin(point.P, outward, outward, own.getMagnitude());
+  const auto offset = gman::magnitude(GMANVector(point.P, lifted));
+  const auto frame = gman::tangentFrame(outward);
+  for (auto const& spot : kSpots) {
+    const auto start = lifted + frame.toWorld(GMANVector(spot[0], spot[1], 0)) * offset;
+    const auto ray = GMANRay(start, -outward, RI_EPSILON, 2 * offset);
+    auto hit = GMANHit();
+    auto const* met = static_cast<GMANRayPrimitive const*>(nullptr);
+    if (bvh.nearestHit(ray, hit, met) && (met == &own || own.intersect(ray, hit))) {
+      return met == &own;
+    }
+  }
+  return true;
+}
+
+// areas, one for each of points, with 0 for each point hidden on side.
+std::vector<gman::Real> exposedAreas(GMANRayBVH const& bvh, std::vector<gman::RadiositySample> const& points,
+                                     std::size_t side, std::vector<gman::Real> areas) {
+  for (auto k = std::size_t{0}; k < points.size(); ++k) {
+    const auto outward = side == 0 ? points[k].N : -points[k].N;
+    if (areas[k] > 0 && !isExposed(bvh, points[k], outward)) {
+      areas[k] = 0;
+    }
+  }
+  return areas;
+}
+
 // The shares of points, the samples or receiving points of one element. On each side the points open
-// there share the mean by area, or every point where none is open. Points of no area have no share.
+// there, or every point where none is open, are the candidates; the exposed ones among them share the
+// mean by area, or all of them where none is exposed. Points of no area have no share.
 gman::RadiositySideShares sideShares(GMANRadiosityMesh const& mesh, std::vector<gman::RadiositySample> const& points,
                                      GMANRayOccluder const& occluder) {
-  auto shares = gman::RadiositySideShares{std::vector<std::array<gman::Real, 2>>(points.size()), {}};
+  auto shares = gman::RadiositySideShares{std::vector<std::array<gman::Real, 2>>(points.size()), {}, {}};
   auto areas = std::vector<gman::Real>();
   for (auto const& point : points) {
     areas.push_back(point.weight);
@@ -202,13 +246,17 @@ gman::RadiositySideShares sideShares(GMANRadiosityMesh const& mesh, std::vector<
 
   for (auto side = std::size_t{0}; side < 2; ++side) {
     const auto open = openAreas(mesh, points, side, occluder);
-    const auto openArea = total(open);
-    auto const& averaged = openArea > 0 ? open : areas;
-    const auto averagedArea = openArea > 0 ? openArea : area;
+    const auto anyOpen = total(open) > 0;
+    auto const& candidates = anyOpen ? open : areas;
+    const auto exposed = exposedAreas(occluder.getBVH(), points, side, candidates);
+    const auto exposedArea = total(exposed);
+    auto const& averaged = exposedArea > 0 ? exposed : candidates;
+    const auto averagedArea = total(averaged);
     for (auto k = std::size_t{0}; k < points.size(); ++k) {
       shares.ofPoint[k][side] = static_cast<gman::Real>(averaged[k] / averagedArea);
     }
-    shares.open[side] = static_cast<gman::Real>(openArea / area);
+    shares.open[side] = anyOpen ? static_cast<gman::Real>(exposedArea / area) : gman::Real{0};
+    shares.exposed[side] = static_cast<gman::Real>(exposedArea / total(candidates));
   }
   return shares;
 }
@@ -224,12 +272,12 @@ gman::RadiosityElementReceivers elementReceivers(GMANRadiosityMesh const& mesh, 
   return receivers;
 }
 
-// H_d on the front and back of element: on each side the mean over the points open there, by their
-// shares, of the ray tracer's own diffuse() at each point and of Cl |cos| T / (pi pdf) for one draw
-// on each lamp there, on the side of the point that faces the draw. The lamp that element belongs to
-// adds nothing.
+// H_d on the front and back of element: on each side the mean, by the shares of its points there, of
+// the ray tracer's own diffuse() at each point and of Cl |cos| T / (pi pdf) for one draw on each lamp
+// there, on the side of the point that faces the draw. The lamp that element belongs to adds nothing.
 std::array<GMANColor, 2> directIrradiance(GMANRadiosityMesh const& mesh, std::size_t element, gman::Real area,
                                           std::vector<gman::RadiositySample> const& points,
+                                          gman::RadiositySideShares const& shares,
                                           std::vector<gman::Emitter> const& lamps, GMANRayOccluder const& occluder) {
   if (!(area > 0)) {
     return {};
@@ -240,7 +288,6 @@ std::array<GMANColor, 2> directIrradiance(GMANRadiosityMesh const& mesh, std::si
   env.lights = primitive->getAppearance().lights;
   env.occluder = &occluder;
   const auto own = gman::emitterIndex(lamps, primitive);
-  const auto shares = sideShares(mesh, points, occluder);
 
   auto direct = std::array<GMANColor, 2>{};
   const auto count = static_cast<std::uint32_t>(points.size());
@@ -304,8 +351,9 @@ std::vector<std::size_t> nodeGroupRoots(GMANRadiosityMesh const& mesh) {
 }
 
 // Per node side, the mean indirect over every element touching the node's
-// group, weighted by A_i times the open share of the element's receiving points
-// there, or by A_i alone where nothing there is open, summed in element order.
+// group, weighted by A_i times the open and exposed share of the element's
+// receiving points there, or by A_i alone where nothing there is both, summed in
+// element order.
 std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vector<std::size_t> const& roots,
                                          std::vector<gman::Real> const& areas,
                                          std::vector<gman::RadiosityElementReceivers> const& receivers,
@@ -349,15 +397,20 @@ std::vector<GMANColor> nodeIndirectMeans(GMANRadiosityMesh const& mesh, std::vec
 
 std::size_t oppositeSide(std::size_t side) { return side ^ std::size_t{1}; }
 
-// Every side's first shot, its bounce rho * H_d and its glow tau * H_d of the opposite side, and the
-// scene's total direct power, the sum of max-channel(bounce + glow) A_i.
+// Every side's first shot, its bounce rho * H_d and its glow tau * H_d of the opposite side, each H_d
+// scaled by the exposed share of the side it lands on, and the scene's total direct power, the sum of
+// max-channel(bounce + glow) A_i.
 gman::WideReal initializeUnshot(std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
                                 std::vector<GMANColor> const& direct, std::vector<gman::Real> const& areas,
+                                std::vector<gman::RadiosityElementReceivers> const& receivers,
                                 std::vector<gman::RadiosityShot>& unshot) {
   auto directPower = gman::WideReal{0};
   for (auto side = std::size_t{0}; side < unshot.size(); ++side) {
     const auto element = side / 2;
-    unshot[side] = {reflectance[element] * direct[side], transmittance[element] * direct[oppositeSide(side)]};
+    const auto opposite = oppositeSide(side);
+    auto const& exposed = receivers[element].shares.exposed;
+    unshot[side] = {exposed[side % 2] * reflectance[element] * direct[side],
+                    exposed[opposite % 2] * transmittance[element] * direct[opposite]};
     directPower += maxChannel(unshot[side].radiosity()) * areas[element];
   }
   return directPower;
@@ -515,15 +568,17 @@ std::vector<gman::RadiosityShooter> takeShooters(GMANRadiosityMesh const& mesh, 
 }
 
 // The bounce light that the surfaces have absorbed: over every side, the largest channel of its H_ind,
-// times its area, times what rho + tau leaves of 1 in their largest channel, never below 0.
+// times its exposed area, times what rho + tau leaves of 1 in their largest channel, never below 0.
 gman::WideReal absorbedPower(std::vector<GMANColor> const& indirect, std::vector<GMANColor> const& reflectance,
-                             std::vector<GMANColor> const& transmittance, std::vector<gman::Real> const& areas) {
+                             std::vector<GMANColor> const& transmittance, std::vector<gman::Real> const& areas,
+                             std::vector<gman::RadiosityElementReceivers> const& receivers) {
   auto absorbed = gman::WideReal{0};
   for (auto side = std::size_t{0}; side < indirect.size(); ++side) {
     const auto element = side / 2;
     const auto scattered = maxChannel(reflectance[element] + transmittance[element]);
     const auto kept = std::max(1 - scattered, gman::WideReal{0});
-    absorbed += maxChannel(indirect[side]) * areas[element] * kept;
+    const auto exposed = receivers[element].shares.exposed[side % 2];
+    absorbed += maxChannel(indirect[side]) * areas[element] * exposed * kept;
   }
   return absorbed;
 }
@@ -1032,7 +1087,9 @@ void GMANRadiositySolver::initializeReceivers(GMANRadiosityMesh const& mesh, GMA
         solution.areas[element] = gman::radiosityElementArea(mesh, element, samples);
         receivers[element] = elementReceivers(mesh, element, solution.areas[element], occluder);
         const auto points = gman::placeRadiositySamples(mesh, element, solution.areas[element], samples);
-        const auto direct = directIrradiance(mesh, element, solution.areas[element], points, lamps, occluder);
+        const auto shares = sideShares(mesh, points, occluder);
+        receivers[element].shares.exposed = shares.exposed;
+        const auto direct = directIrradiance(mesh, element, solution.areas[element], points, shares, lamps, occluder);
         solution.direct[sideIndex(element, GMANRadiositySide::front)] = direct[0];
         solution.direct[sideIndex(element, GMANRadiositySide::back)] = direct[1];
       },
@@ -1056,6 +1113,7 @@ void GMANRadiositySolver::fireRound(GMANRayOccluder const& occluder,
         auto indirect = std::array{solution.indirect[front], solution.indirect[front + 1]};
         auto glow = std::array{solution.glow[front], solution.glow[front + 1]};
         auto bounce = std::array{unshot[front].bounce, unshot[front + 1].bounce};
+        auto const& exposed = receivers[receiver].shares.exposed;
         for (auto const& shooter : shooters) {
           if (receiver == shooter.element && !shooter.shootsItself) {
             continue;
@@ -1065,7 +1123,7 @@ void GMANRadiositySolver::fireRound(GMANRayOccluder const& occluder,
           for (auto arrival = std::size_t{0}; arrival < 2; ++arrival) {
             indirect[arrival] = indirect[arrival] + shooter.shot.bounce * factors[arrival];
             glow[arrival] = glow[arrival] + shooter.shot.glow * factors[arrival];
-            const auto gained = radiosity * factors[arrival];
+            const auto gained = exposed[arrival] * radiosity * factors[arrival];
             bounce[arrival] = bounce[arrival] + reflectance[receiver] * gained;
             auto& through = bounce[oppositeSide(arrival)];
             through = through + transmittance[receiver] * gained;
@@ -1115,7 +1173,8 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   initializeReceivers(mesh, occluder, lamps, samples, workers, solution, receivers, progress, heartbeat);
 
   auto unshot = std::vector<gman::RadiosityShot>(sideCount);
-  const auto directPower = initializeUnshot(reflectance, transmittance, solution.direct, solution.areas, unshot);
+  const auto directPower =
+      initializeUnshot(reflectance, transmittance, solution.direct, solution.areas, receivers, unshot);
   auto shooting = ShootingProgress(progress, static_cast<gman::Real>(directPower), heartbeat);
   if (directPower <= 0) {
     shooting.noDirectPower();
@@ -1141,7 +1200,7 @@ GMANRadiositySolution GMANRadiositySolver::solve(GMANRadiosityMesh const& mesh, 
   const auto zeroLeast = std::vector<gman::WideReal>(sideCount);
   for (;;) {
     const auto round = pick(zeroLeast);
-    const auto absorbed = absorbedPower(solution.indirect, reflectance, transmittance, solution.areas);
+    const auto absorbed = absorbedPower(solution.indirect, reflectance, transmittance, solution.areas, receivers);
     const auto stopPower = std::max(kConvergence * directPower, kBounceShare * absorbed);
     shooting.shotsFired(solution.shotCount, static_cast<gman::Real>(round.unshotPower),
                         static_cast<gman::Real>(round.unshotPower / stopPower));

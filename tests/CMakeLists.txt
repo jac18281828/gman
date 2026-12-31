@@ -3926,7 +3926,9 @@ set_tests_properties(radiositymeshaccessors PROPERTIES
 # tube, direct light over an element's area, a floor with a card just before it,
 # the bounce across a far gap, a closed cube listed from other corners, the stop,
 # the time left, the shot cap, a dim cube beside a bright shape, light that grows,
-# light that leaks into a sealed cube and bitwise identity across worker counts.
+# light that leaks into a sealed cube, a shape listed twice, a card pasted on a
+# wall, a crate against a wall, faces that share an edge and bitwise identity
+# across worker counts.
 # Linked against gman_radiosity_objects alone.
 add_executable(gman_radiositysolver radiositysolver_test.cpp)
 target_link_libraries(gman_radiositysolver PRIVATE gman_radiosity_objects)

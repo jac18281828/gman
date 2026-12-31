@@ -219,6 +219,9 @@ public:
                                        GMANVector const& Ng, gman::Real distance, gman::Real surfaceMagnitude,
                                        GMANPrimitive const& origin) const override;
 
+  // The bvh passed to the constructor, for a caller that asks which surface a ray meets.
+  GMANRayBVH const& getBVH() const { return bvh; }
+
   // The count passed to the constructor.
   std::uint32_t domeLightSamples() const override { return domeSamples; }
 

@@ -65,14 +65,18 @@ struct RadiositySample {
   GMANRayPrimitive const* primitive = nullptr;
 };
 
-// Per side of an element, each of its points' share of the mean there, and the
-// share of the points' area that is open there.
+// Per side of an element, each of its points' share of the mean there, the share
+// of the points' area that is open and exposed there, and the exposed share of the
+// area that is open, or of all the area where none is.
 struct RadiositySideShares {
   std::vector<std::array<Real, 2>> ofPoint;
   std::array<Real, 2> open{};
+  std::array<Real, 2> exposed{};
 };
 
-// Where an element takes its bounce light, and each point's share of it.
+// Where an element takes its bounce light, and each point's share of it. Its
+// exposed share is that of the element's samples, which measure it more finely
+// than the receiving points do.
 struct RadiosityElementReceivers {
   std::vector<RadiosityReceiver> points;
   RadiositySideShares shares;
@@ -167,8 +171,8 @@ public:
   GMANColor const& getGlow(std::size_t element, GMANRadiositySide side) const { return glow[sideIndex(element, side)]; }
 
   // The mean H_ind of that side over every element touching any node in the
-  // node's sameNode group, each weighted by A_i times the open share of its
-  // receiving points there, or by A_i alone where none of them is open.
+  // node's sameNode group, each weighted by A_i times the open and exposed share
+  // of its receiving points there, or by A_i alone where none of them is both.
   GMANColor const& getNodeIndirect(std::size_t node, GMANRadiositySide side) const {
     return nodeIndirect[sideIndex(node, side)];
   }
@@ -223,6 +227,20 @@ private:
  * mean over the receiving points open there, both weighted by area; a side with
  * none open takes the mean over them all.
  *
+ * Where surfaces coincide, one of them sends light on: the first that a ray meets
+ * there, and on an exact tie the one the world lists first, from either side and
+ * whatever its opacity. Surfaces coincide within the self-shadow offset of
+ * gman::offsetOrigin. A point is hidden on a side where a ray from just off that
+ * side meets another surface before the point's own primitive, and exposed
+ * elsewhere. Each mean above leaves the hidden points out, unless every point it
+ * would take is hidden. The exposed share of a side is the share of its open
+ * samples' area, or of all their area where none is open, that is exposed, and
+ * the side reflects, transmits and absorbs that share of its means. So a lamp
+ * flush on a ceiling, or a shape listed twice, sends on the light of one
+ * surface, and a floor under a crate sends on what lands beside the crate. H_d,
+ * the glow and H_ind are reported unscaled, as the ray tracer reads them where
+ * it draws the surface.
+ *
  * What a side receives at a sample is the ray tracer's own diffuse(+N) or
  * diffuse(-N) there, through the element primitive's own lights and the
  * occluder, and the light of the lamps, the area emitters the solve is given:
@@ -267,19 +285,21 @@ private:
  * when the round began: each gives up both colours before the first shot, and
  * what it gains during the round waits for a later one. A shot adds bounce * F
  * to every receiver side's H_ind and glow * F to its glow, and adds rho * U * F
- * to its unshot bounce and tau * U * F to that of its opposite side, so a
- * diffuse transmitting element passes the light it receives on to the far side.
+ * to its unshot bounce and tau * U * F to that of its opposite side, each times
+ * the receiver side's exposed share, so a diffuse transmitting element passes the
+ * light it receives on to the far side.
  * The initial bounce of a side is rho * H_d of that side and its initial glow
- * tau * H_d of the opposite side. A side sends its glow with its first shot,
- * and what arrives from it is each receiver side's glow. The glow bounces on as
- * any other light does, but H_ind leaves it out: the ray tracer draws its first
- * arrival, by the gather where a shader defines its BSDF and by the shadow ray
- * elsewhere.
+ * tau * H_d of the opposite side, each H_d times the exposed share of its own
+ * side. A side sends its glow with its first shot, and what arrives from it is
+ * each receiver side's glow. The glow bounces on as any other light does, but
+ * H_ind leaves it out: the ray tracer draws its first arrival, by the gather
+ * where a shader defines its BSDF and by the shadow ray elsewhere.
  * The solve stops, between rounds, once total unshot power is at most the larger
  * of two amounts: kConvergence of the total direct power, the sum of
  * max-channel(initial unshot) A_i, and kBounceShare of the bounce light that
  * the surfaces have absorbed, the sum over the sides of max-channel(H_ind) A_i
- * times what rho + tau leaves of 1 in their largest channel, never below 0.
+ * times the side's exposed share times what rho + tau leaves of 1 in their
+ * largest channel, never below 0.
  * Unshot light is absorbed in the end or leaves the scene, so where the second
  * amount decides, at most about kBounceShare of the bounce is still to come.
  *
@@ -301,10 +321,10 @@ private:
  * The result, a GMANRadiositySolution, holds each element's A_i and its H_d,
  * glow and H_ind per side, H_ind summed as it arrives, and each node's H_ind
  * per side: the mean over every element touching the node's sameNode group,
- * weighted by A_i times the open share of the element's receiving points on that
- * side, or by A_i alone where nothing there is open. So a closed quadric's seam
- * and poles carry one value while separate primitives, and the cut faces and
- * groups of a mesh, keep their own.
+ * weighted by A_i times the open and exposed share of the element's receiving
+ * points on that side, or by A_i alone where nothing there is both. So a closed
+ * quadric's seam and poles carry one value while separate primitives, and the
+ * cut faces and groups of a mesh, keep their own.
  *
  * The elements' direct light runs in parallel through gman::parallelFor, each
  * body writing its own element's receiving points, area and H_d. Rounds run in
@@ -399,8 +419,8 @@ private:
   // every accumulator zeroed.
   static GMANRadiositySolution makeEmptySolution(std::size_t elementCount, std::size_t nodeCount);
 
-  // Every element's receiving points and area, and each side's direct
-  // irradiance, element by element through gman::parallelFor. With progress
+  // Every element's receiving points, area and exposed shares, and each side's
+  // direct irradiance, element by element through gman::parallelFor. With progress
   // on, logs the elements done once per heartbeat, and the whole count when
   // finished, the latter as gman::ProgressPace writes a closing line.
   static void initializeReceivers(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
@@ -412,8 +432,9 @@ private:
   // Fires each shooter's shot, in their order, at every receiver element (the
   // shooter itself included when it shoots to itself), adding what its bounce
   // brings to each receiver side's H_ind and what its glow brings to that side's
-  // glow. With dH the two together, adds rho * dH to the side's unshot bounce
-  // and tau * dH to the unshot bounce of the opposite side.
+  // glow. With dH the two together times the receiver side's exposed share, adds
+  // rho * dH to the side's unshot bounce and tau * dH to the unshot bounce of the
+  // opposite side.
   static void fireRound(GMANRayOccluder const& occluder, std::vector<gman::RadiosityElementReceivers> const& receivers,
                         std::vector<GMANColor> const& reflectance, std::vector<GMANColor> const& transmittance,
                         std::vector<gman::RadiosityShooter> const& shooters, GMANRadiositySolution& solution,
