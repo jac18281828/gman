@@ -40,6 +40,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,9 @@
 #include "samplingstats.h"
 
 namespace {
+
+static_assert(!std::is_copy_constructible_v<GMANPathtraceRenderer> && !std::is_copy_assignable_v<GMANPathtraceRenderer>,
+              "a file that includes the renderer's header must not need its code");
 
 constexpr int kDefaultSamples = 16;
 GMANColor const kDefaultBackground(0.2f, 0.4f, 0.6f);

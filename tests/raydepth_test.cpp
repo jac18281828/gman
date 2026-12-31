@@ -36,6 +36,7 @@
  */
 
 #include <cmath>
+#include <type_traits>
 #include <utility>
 
 #include "check.h"
@@ -57,6 +58,9 @@
 #include "ri.h"
 
 namespace {
+
+static_assert(!std::is_copy_constructible_v<GMANRaytraceRenderer> && !std::is_copy_assignable_v<GMANRaytraceRenderer>,
+              "a file that includes the renderer's header must not need its code");
 
 constexpr int kRes = 41;
 constexpr RtFloat kTolerance = 1e-3f;

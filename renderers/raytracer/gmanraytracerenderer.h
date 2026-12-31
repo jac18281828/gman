@@ -528,6 +528,11 @@ public:
 
   ~GMANRaytraceRenderer(); // default destructor
 
+  // Not copyable: Windows emits the copy of an exported class into every file
+  // that includes this header, and each would have to link the whole renderer.
+  GMANRaytraceRenderer(GMANRaytraceRenderer const&) = delete;
+  GMANRaytraceRenderer& operator=(GMANRaytraceRenderer const&) = delete;
+
   void illuminance(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
   void illuminate(int /*i*/, GMANPoint const& /*p*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
   void solar(int /*i*/, GMANVector const& /*axis*/, gman::Real /*angle*/) {}
