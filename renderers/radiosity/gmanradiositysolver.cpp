@@ -110,7 +110,7 @@ std::size_t sideIndex(std::size_t element, GMANRadiositySide side) {
 std::size_t sampleRoot(std::size_t samples) {
   auto const root = static_cast<std::size_t>(std::llround(std::sqrt(static_cast<double>(samples))));
   if (samples == 0 || root * root != samples || root % 2 != 0) {
-    throw GMANError(RIE_RANGE, RIE_ERROR, "radiosity: samples must be a perfect square with an even root");
+    throw GMANError(RIE_RANGE, RIE_ERROR, "samples must be a perfect square with an even root");
   }
   return root;
 }
@@ -783,13 +783,13 @@ private:
 void checkPerElementColors(GMANRadiosityMesh const& mesh, std::vector<GMANColor> const& values,
                            std::string_view quantity) {
   if (values.size() != mesh.getElementCount()) {
-    const auto message = std::format("radiosity: one {} per element", quantity);
+    const auto message = std::format("one {} per element", quantity);
     throw GMANError(RIE_CONSISTENCY, RIE_ERROR, message.c_str());
   }
   for (auto const& value : values) {
     for (const auto channel : {value.getRed(), value.getGreen(), value.getBlue()}) {
       if (!(channel >= 0 && channel <= 1)) {
-        const auto message = std::format("radiosity: {} channels lie in [0, 1]", quantity);
+        const auto message = std::format("a surface's {} is outside [0, 1]", quantity);
         throw GMANError(RIE_RANGE, RIE_ERROR, message.c_str());
       }
     }

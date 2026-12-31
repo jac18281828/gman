@@ -1463,15 +1463,15 @@ void testNoDirectPower() {
   check(everyNodeIndirectZero, "no direct power: every node side's H_ind is exactly 0");
 }
 
-// True when solve throws GMANError for these arguments.
-bool rejects(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder, std::vector<GMANColor> const& reflectance,
-             std::size_t samples) {
+// The message of the GMANError that solve throws for these arguments, empty where it throws none.
+std::string rejection(GMANRadiosityMesh const& mesh, GMANRayOccluder const& occluder,
+                      std::vector<GMANColor> const& reflectance, std::size_t samples) {
   try {
     GMANRadiositySolver().solve(mesh, occluder, reflectance, samples, 1);
-  } catch (GMANError const&) {
-    return true;
+  } catch (GMANError const& error) {
+    return error.getMessage();
   }
-  return false;
+  return {};
 }
 
 // True when solve throws GMANError for this transmittance beside a valid reflectance.
@@ -1503,14 +1503,17 @@ void testRejectsBadInput() {
   auto negative = valid;
   negative[0] = GMANColor(0.5f, 0.5f, -0.1f);
 
-  check(!rejects(mesh, occluder, valid, 16) && !rejects(mesh, occluder, valid, 4),
+  const auto outOfRange = std::string("a surface's reflectance is outside [0, 1]");
+  const auto unevenRoot = std::string("samples must be a perfect square with an even root");
+  check(rejection(mesh, occluder, valid, 16).empty() && rejection(mesh, occluder, valid, 4).empty(),
         "bad input: valid reflectance and sample counts solve");
-  check(rejects(mesh, occluder, uniformReflectance(count + 1, 0.5), 16),
-        "bad input: a reflectance count mismatch throws");
-  check(rejects(mesh, occluder, tooBright, 16) && rejects(mesh, occluder, negative, 16),
-        "bad input: a reflectance channel outside [0, 1] throws");
-  check(rejects(mesh, occluder, valid, 9) && rejects(mesh, occluder, valid, 15) && rejects(mesh, occluder, valid, 0),
-        "bad input: a sample count that is not a square of an even root throws");
+  check(rejection(mesh, occluder, uniformReflectance(count + 1, 0.5), 16) == "one reflectance per element",
+        "bad input: a reflectance count mismatch throws, naming the count");
+  check(rejection(mesh, occluder, tooBright, 16) == outOfRange && rejection(mesh, occluder, negative, 16) == outOfRange,
+        "bad input: a reflectance channel outside [0, 1] throws, naming the range");
+  check(rejection(mesh, occluder, valid, 9) == unevenRoot && rejection(mesh, occluder, valid, 15) == unevenRoot &&
+            rejection(mesh, occluder, valid, 0) == unevenRoot,
+        "bad input: a sample count that is not a square of an even root throws, naming the rule");
 
   const auto noTransmission = uniformReflectance(count, 0.0);
   auto transmitsTooMuch = noTransmission;

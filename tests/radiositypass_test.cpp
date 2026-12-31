@@ -123,6 +123,8 @@ constexpr RtFloat kThinPolygonLength = 200.0f;
 constexpr RtFloat kThinPolygonWidth = 0.01f;
 constexpr RtFloat kWideCylinderRadius = 25.0f;
 constexpr RtFloat kWideCylinderHeight = 0.5f;
+constexpr char const* kOutOfRangeWarning =
+    "Radiosity: a surface's reflectance is outside [0, 1]; this frame has no bounce light.";
 
 // ---- Two facing squares: lit by a lamp, or not lit at all ----
 
@@ -723,7 +725,19 @@ void testOutOfRangeAlbedoAnswersBlack(FloorAlbedoShader const& floorShader, Cons
   auto pass = GMANRadiosityPass();
   auto options = GMANOptions();
   options.setRadiosityElementSize(kSizeUnderTest);
+
+  const auto logPath = std::string("radiositypass_albedo.log");
+  std::remove(logPath.c_str());
+  setLogFile(logPath.c_str());
+  setScreenOutput(false);
   pass.prepare(fixture->world, fixture->occluder, options);
+  setLogFile("/dev/null");
+  setScreenOutput(true);
+
+  const auto log = readFile(logPath);
+  check(countOccurrences(log, kOutOfRangeWarning) == 1, "out-of-range albedo: prepare() logs the warning once");
+  check(countOccurrences(log, "Radiosity: ") + countOccurrences(log, "radiosity: ") == 1,
+        "out-of-range albedo: the log holds the prefix once");
 
   const auto rays = allGridRays();
   auto nonBlack = long{0};
