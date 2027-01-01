@@ -65,7 +65,7 @@ int main() {
 
   {
     const auto expected = std::vector<int>{1, 2, 3, 4};
-    check(linesOf("Sphere\n1\n\"a\"\n[") == expected, "a keyword, number and string put their newline back uncounted");
+    check(linesOf("Sphere\n1\n\"a\"\n[") == expected, "the newline after a keyword, number or string is counted once");
   }
 
   {

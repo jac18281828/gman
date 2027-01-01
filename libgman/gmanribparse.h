@@ -195,8 +195,8 @@ private:
   // leaves it
   void parseStatements();
 
-  // opens path once and reads it as a stream, decompressing it on the way if it
-  // is gzip'd (detected by magic bytes, not by extension). Throws GMANError
+  // opens path once and returns a buffer of its bytes, decompressed if it is
+  // gzip'd (detected by magic bytes, not by extension). Throws GMANError
   // RIE_NOFILE for a path that cannot be opened and RIE_BADFILE for one that
   // cannot be read, as the buffer does at a later fault.
   static std::unique_ptr<std::streambuf> openRibBuffer(const std::string& path);
