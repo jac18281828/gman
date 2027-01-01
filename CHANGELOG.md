@@ -1,5 +1,20 @@
 # Changelog
 
+1.10.3 (2026-12-31)
+
+**Incremental.** `gman` reads a scene from a pipe, the path tracer draws coloured `Opacity` with far fewer bright specks and a command that renders several files needs less memory.
+
+**Fixed**
+
+* `gman /dev/stdin` and a named pipe draw the scene they are given, plain or gzip'd, where a short scene read as empty, a long one lost its start and a named pipe hung. `gman` reads a pipe 64 KiB at a time, so a program that writes one frame and waits gets its picture once it writes more or closes the pipe
+* A directory given as a scene, as in `gman .`, or to `ReadArchive` stops with an error and exit status 1, where it read as an empty scene and `gman` exited 0 (#242)
+* A gzip'd scene is read as a stream, so its size has no 512 MB limit and a large one takes far less memory. A damaged one stops with `cannot read`, the file and the reason, after the requests before the damage have run
+* The path tracer draws coloured `Opacity`, such as a sheet of blue film, with far fewer bright specks and the same brightness; coloured sheets lit by a lamp keep most of theirs
+* A `"float eta"` above 0 and below 1 on `plastic`, `paintedplastic` or `translucent` counts as 1, so the surface returns no more light than arrives. Such a coat has no highlight in the ray tracer and the path tracer, and `BSDFBuilder::addCoat` clamps the index of a coat to [1, 100]
+* A command that renders several files or frames takes about as much memory as its largest picture needs, in every renderer. Two files of 3000 by 3000 pixels peak at 2.4 GB in place of 3.5 GB in the z-buffer, and two of 2000 by 2000 at 0.65 GB in place of 1.1 GB in the path tracer
+* The z-buffer warns once a run that it draws shapes with an `AreaLightSource` without their light, where it repeated the warning for later files and frames that had no area light
+* Under `--radiosity`, a shader plugin that reflects more light than arrives gives the warning `Radiosity: a surface's reflectance is outside [0, 1]; this frame has no bounce light.`, where the message named radiosity twice
+
 1.10.2 (2026-12-29)
 
 **Incremental.** Every renderer averages a texture over the area a pixel or a sample covers, so distant hair, text and floors no longer break into speckle, radiosity lights a dim room beside a bright one, and `gman` says why a file makes no picture.
