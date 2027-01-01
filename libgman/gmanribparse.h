@@ -30,7 +30,9 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gman/export.h"
@@ -46,11 +48,14 @@
 
 class GMAN_EXPORT GMANRIBParse {
 public: // types
-  typedef bool (GMANRIBParse::*RIBHandler)(RtToken keyword, GMANRIBTokenize& tokenizer);
-
-  typedef std::map<RtToken, RIBHandler> TokenHandlerMap;
   typedef std::map<int, RtLightHandle> LightHandleMap;
   typedef std::map<int, RtObjectHandle> ObjectHandleMap;
+
+  // A RIB request: its name and the function that reads its arguments.
+  struct Request {
+    std::string_view name;
+    void (GMANRIBParse::*parse)();
+  };
 
   class TokenVector : public std::vector<GMANToken> {
   public:
@@ -63,19 +68,11 @@ public: // types
    * Global static data
    */
 
-  /* The number of RIB keywords in KeywordTable */
-  static const int nKeywords;
-
-  /* A table of all RIB keywords/commands */
-  static RtToken* KeywordTable;
-
   /* A RIB that includes itself, directly or through a chain of archives,
    * is a hang rather than a parse error without a depth cap. */
   static const int maxArchiveDepth;
 
 private:
-  bool handlersRegistered;
-
   GMANRenderMan& renderMan;
 
   // the token stream currently being read -- the top-level RIB file or,
@@ -137,8 +134,6 @@ private:
   GMANToken currentToken;
   GMANToken lookAheadToken;
 
-  TokenHandlerMap tokenHandlerMap;
-
   LightHandleMap lightHandleMap;
   ObjectHandleMap objectHandleMap;
 
@@ -151,27 +146,18 @@ public:
 
   virtual ~GMANRIBParse(); // default destructor
 
-  /*
-   * This method registers the indicated rib keyword token
-   * with the specified handler method, if it is not currently
-   * registered, and returns false if the keyword has been
-   * registered in another context.
-   */
-  virtual bool addHandler(RtToken keyword, RIBHandler handler);
+  // Every request gman reads, one row each.
+  static std::span<Request const> requests();
 
-  /*
-   * the descendant parser may provide the 'addHandlers' method
-   * this method registers all handlers provided by the parser
-   * that have not already been registered
-   */
-
-  virtual void addHandlers() {}
+  // The row whose name is word without regard to ASCII case, or nullptr when
+  // no row has that name.
+  static Request const* findRequest(std::string_view word);
 
   /*
    * parse the rib file and take any specified action based on the rib stream.
    *
-   * parse searches the rib input stream for rib keyword tokens and then
-   * searches for a registered rib token handler
+   * parse runs the function of each request in the stream. It warns once of
+   * each unknown request and skips it.
    *
    * Throws GMANError RIE_NESTING at RIE_ERROR, located at the WorldBegin, when
    * the RIB ends inside its world block: only WorldEnd renders the picture.
@@ -243,6 +229,15 @@ private:
   // dispatched
   void freePendingParams();
 
+  void parseVersion();
+  void parseFrameBegin();
+  void parseFrameEnd();
+  void parseWorldBegin();
+  void parseWorldEnd();
+  void parseAttributeBegin();
+  void parseAttributeEnd();
+  void parseTransformBegin();
+  void parseTransformEnd();
   void parseOption();
   void parseDisplay();
   void parseFormat();

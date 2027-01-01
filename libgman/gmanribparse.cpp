@@ -24,6 +24,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +38,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <streambuf>
 #include <string>
 #include <string_view>
@@ -353,9 +355,6 @@ private:
  * Global static data
  *
  */
-const int GMANRIBParse::nKeywords = 0;
-RtToken* GMANRIBParse::KeywordTable = NULL;
-
 // A RIB that reads itself, directly or through a chain of archives, is a
 // hang without a depth cap.
 const int GMANRIBParse::maxArchiveDepth = 64;
@@ -367,7 +366,7 @@ const int GMANRIBParse::maxArchiveDepth = 64;
 
 // default constructor
 GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken name)
-    : handlersRegistered(false), renderMan(renderman), ribStream(openRibStream(rib)), ribPath(rib) {
+    : renderMan(renderman), ribStream(openRibStream(rib)), ribPath(rib) {
   includeDirs.push_back(dirName(std::string(rib)));
   openArchives.push_back(canonicalOrSelf(std::string(rib)));
 
@@ -377,28 +376,121 @@ GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken na
 // default destructor
 GMANRIBParse::~GMANRIBParse() { renderMan.RiEnd(); };
 
-bool GMANRIBParse::addHandler(RtToken keyword, RIBHandler handler) {
+std::span<GMANRIBParse::Request const> GMANRIBParse::requests() {
+  static constexpr auto table = std::array{
+      Request{"Version", &GMANRIBParse::parseVersion},
+      Request{"Option", &GMANRIBParse::parseOption},
+      Request{"Display", &GMANRIBParse::parseDisplay},
+      Request{"Format", &GMANRIBParse::parseFormat},
+      Request{"Projection", &GMANRIBParse::parseProjection},
+      Request{"GeometricApproximation", &GMANRIBParse::parseGeometricApproximation},
+      Request{"ShadingInterpolation", &GMANRIBParse::parseShadingInterpolation},
+      Request{"ShadingRate", &GMANRIBParse::parseShadingRate},
+      Request{"Orientation", &GMANRIBParse::parseOrientation},
+      Request{"ReverseOrientation", &GMANRIBParse::parseReverseOrientation},
+      Request{"PixelSamples", &GMANRIBParse::parsePixelSamples},
+      Request{"PixelVariance", &GMANRIBParse::parsePixelVariance},
+      Request{"Exposure", &GMANRIBParse::parseExposure},
+      Request{"Quantize", &GMANRIBParse::parseQuantize},
+      Request{"DepthOfField", &GMANRIBParse::parseDepthOfField},
+      Request{"Shutter", &GMANRIBParse::parseShutter},
+      Request{"Hider", &GMANRIBParse::parseHider},
+      Request{"ColorSamples", &GMANRIBParse::parseColorSamples},
+      Request{"CropWindow", &GMANRIBParse::parseCropWindow},
+      Request{"ScreenWindow", &GMANRIBParse::parseScreenWindow},
+      Request{"Clipping", &GMANRIBParse::parseClipping},
+      Request{"Declare", &GMANRIBParse::parseDeclare},
+      Request{"Attribute", &GMANRIBParse::parseAttribute},
+      Request{"WorldBegin", &GMANRIBParse::parseWorldBegin},
+      Request{"WorldEnd", &GMANRIBParse::parseWorldEnd},
+      Request{"AttributeBegin", &GMANRIBParse::parseAttributeBegin},
+      Request{"AttributeEnd", &GMANRIBParse::parseAttributeEnd},
+      Request{"TransformBegin", &GMANRIBParse::parseTransformBegin},
+      Request{"TransformEnd", &GMANRIBParse::parseTransformEnd},
+      Request{"FrameBegin", &GMANRIBParse::parseFrameBegin},
+      Request{"FrameEnd", &GMANRIBParse::parseFrameEnd},
+      Request{"MotionBegin", &GMANRIBParse::parseMotionBegin},
+      Request{"MotionEnd", &GMANRIBParse::parseMotionEnd},
+      Request{"ObjectBegin", &GMANRIBParse::parseObjectBegin},
+      Request{"ObjectEnd", &GMANRIBParse::parseObjectEnd},
+      Request{"Color", &GMANRIBParse::parseColor},
+      Request{"Opacity", &GMANRIBParse::parseOpacity},
+      Request{"LightSource", &GMANRIBParse::parseLightSource},
+      Request{"AreaLightSource", &GMANRIBParse::parseAreaLightSource},
+      Request{"Surface", &GMANRIBParse::parseSurface},
+      Request{"CoordinateSystem", &GMANRIBParse::parseCoordinateSystem},
+      Request{"CoordSysTransform", &GMANRIBParse::parseCoordSysTransform},
+      Request{"Identity", &GMANRIBParse::parseIdentity},
+      Request{"Transform", &GMANRIBParse::parseTransform},
+      Request{"ConcatTransform", &GMANRIBParse::parseConcatTransform},
+      Request{"Translate", &GMANRIBParse::parseTranslate},
+      Request{"Rotate", &GMANRIBParse::parseRotate},
+      Request{"Scale", &GMANRIBParse::parseScale},
+      Request{"Sphere", &GMANRIBParse::parseSphere},
+      Request{"Cone", &GMANRIBParse::parseCone},
+      Request{"Cylinder", &GMANRIBParse::parseCylinder},
+      Request{"Sides", &GMANRIBParse::parseSides},
+      Request{"Hyperboloid", &GMANRIBParse::parseHyperboloid},
+      Request{"Paraboloid", &GMANRIBParse::parseParaboloid},
+      Request{"Torus", &GMANRIBParse::parseTorus},
+      Request{"Disk", &GMANRIBParse::parseDisk},
+      Request{"Polygon", &GMANRIBParse::parsePolygon},
+      Request{"GeneralPolygon", &GMANRIBParse::parseGeneralPolygon},
+      Request{"Points", &GMANRIBParse::parsePoints},
+      Request{"PointsPolygons", &GMANRIBParse::parsePointsPolygons},
+      Request{"PointsGeneralPolygons", &GMANRIBParse::parsePointsGeneralPolygons},
+      Request{"Patch", &GMANRIBParse::parsePatch},
+      Request{"NuPatch", &GMANRIBParse::parseNuPatch},
+      Request{"PatchMesh", &GMANRIBParse::parsePatchMesh},
+      Request{"TextureCoordinates", &GMANRIBParse::parseTextureCoordinates},
+      Request{"ReadArchive", &GMANRIBParse::parseReadArchive},
+      Request{"ObjectInstance", &GMANRIBParse::parseObjectInstance},
+      Request{"Basis", &GMANRIBParse::parseBasis},
+      Request{"Atmosphere", &GMANRIBParse::parseAtmosphere},
+      Request{"Displacement", &GMANRIBParse::parseDisplacement},
+      Request{"Imager", &GMANRIBParse::parseImager},
+      Request{"Illuminate", &GMANRIBParse::parseIlluminate},
+      Request{"Curves", &GMANRIBParse::parseCurves},
+      Request{"Blobby", &GMANRIBParse::parseBlobby},
+      Request{"SubdivisionMesh", &GMANRIBParse::parseSubdivisionMesh},
+      Request{"Procedural", &GMANRIBParse::parseProcedural},
+      Request{"SolidBegin", &GMANRIBParse::parseSolidBegin},
+      Request{"SolidEnd", &GMANRIBParse::parseSolidEnd},
+      Request{"Detail", &GMANRIBParse::parseDetail},
+      Request{"DetailRange", &GMANRIBParse::parseDetailRange},
+      Request{"RelativeDetail", &GMANRIBParse::parseRelativeDetail},
+      Request{"Skew", &GMANRIBParse::parseSkew},
+      Request{"Matte", &GMANRIBParse::parseMatte},
+      Request{"TrimCurve", &GMANRIBParse::parseTrimCurve},
+      Request{"ErrorHandler", &GMANRIBParse::parseErrorHandler},
+      Request{"ArchiveRecord", &GMANRIBParse::parseArchiveRecord},
+      Request{"MakeTexture", &GMANRIBParse::parseMakeTexture},
+      Request{"MakeBump", &GMANRIBParse::parseMakeBump},
+      Request{"MakeLatLongEnvironment", &GMANRIBParse::parseMakeLatLongEnvironment},
+      Request{"MakeCubeFaceEnvironment", &GMANRIBParse::parseMakeCubeFaceEnvironment},
+      Request{"MakeShadow", &GMANRIBParse::parseMakeShadow},
+      Request{"IfBegin", &GMANRIBParse::parseIfBegin},
+      Request{"ElseIf", &GMANRIBParse::parseElseIf},
+      Request{"Else", &GMANRIBParse::parseElse},
+      Request{"IfEnd", &GMANRIBParse::parseIfEnd},
+      Request{"PixelFilter", &GMANRIBParse::parsePixelFilter},
+  };
+  return table;
+}
 
-  // attempt to find keyword
-  auto handlerIter = tokenHandlerMap.find(keyword);
-  if (handlerIter == tokenHandlerMap.end()) {
-
-    tokenHandlerMap.insert(TokenHandlerMap::value_type(keyword, handler));
-
-    return true;
-  }
-  return false;
+GMANRIBParse::Request const* GMANRIBParse::findRequest(std::string_view word) {
+  static auto const byName = [] {
+    auto index = std::map<std::string_view, Request const*, gman::LessIgnoreCase>();
+    for (auto const& request : requests()) {
+      index.emplace(request.name, &request);
+    }
+    return index;
+  }();
+  auto const found = byName.find(word);
+  return found == byName.end() ? nullptr : found->second;
 }
 
 void GMANRIBParse::parse() {
-
-  // add all handlers
-  if (!handlersRegistered) {
-    addHandlers();
-
-    handlersRegistered = true;
-  }
-
   {
     auto const scope = gman::LocationScope(gman::SourceLocation{ribPath, 0});
     parseStream();
@@ -474,395 +566,17 @@ void GMANRIBParse::parseStatements() {
       GMANHandleError(error);
       break;
     }
-    case GMANToken::RI_VERSION:
-      debug("Keyword token: Version");
-      nextFloat();
-      break;
-    case GMANToken::RI_OPTION:
-      debug("Keyword token: Option");
-      parseOption();
-      break;
-    case GMANToken::RI_DISPLAY:
-      debug("Keyword token: Display");
-      parseDisplay();
-      break;
-    case GMANToken::RI_FORMAT:
-      debug("Keyword token: Format");
-      parseFormat();
-      break;
-    case GMANToken::RI_PROJECTION:
-      debug("Keyword token: Projection");
-      parseProjection();
-      break;
-    case GMANToken::RI_GEOMETRIC_APPROXIMATION:
-      debug("Keyword token: GeometricApproximation");
-      parseGeometricApproximation();
-      break;
-    case GMANToken::RI_SHADING_INTERPOLATION:
-      debug("Keyword token: ShadingInterpolation");
-      parseShadingInterpolation();
-      break;
-    case GMANToken::RI_SHADING_RATE:
-      debug("Keyword token: ShadingRate");
-      parseShadingRate();
-      break;
-    case GMANToken::RI_ORIENTATION:
-      debug("Keyword token: Orientation");
-      parseOrientation();
-      break;
-    case GMANToken::RI_REVERSE_ORIENTATION:
-      debug("Keyword token: ReverseOrientation");
-      renderMan.RiReverseOrientation();
-      break;
-    case GMANToken::RI_PIXEL_SAMPLES:
-      debug("Keyword token: PixelSamples");
-      parsePixelSamples();
-      break;
-    case GMANToken::RI_PIXEL_VARIANCE:
-      debug("Keyword token: PixelVariance");
-      parsePixelVariance();
-      break;
-    case GMANToken::RI_EXPOSURE:
-      debug("Keyword token: Exposure");
-      parseExposure();
-      break;
-    case GMANToken::RI_QUANTIZE:
-      debug("Keyword token: Quantize");
-      parseQuantize();
-      break;
-    case GMANToken::RI_DEPTH_OF_FIELD:
-      debug("Keyword token: DepthOfField");
-      parseDepthOfField();
-      break;
-    case GMANToken::RI_SHUTTER:
-      debug("Keyword token: Shutter");
-      parseShutter();
-      break;
-    case GMANToken::RI_HIDER:
-      debug("Keyword token: Hider");
-      parseHider();
-      break;
-    case GMANToken::RI_COLOR_SAMPLES:
-      debug("Keyword token: ColorSamples");
-      parseColorSamples();
-      break;
-    case GMANToken::RI_CROP_WINDOW:
-      debug("Keyword token: CropWindow");
-      parseCropWindow();
-      break;
-    case GMANToken::RI_SCREEN_WINDOW:
-      debug("Keyword token: ScreenWindow");
-      parseScreenWindow();
-      break;
-    case GMANToken::RI_CLIPPING:
-      debug("Keyword token: Clipping");
-      parseClipping();
-      break;
-    case GMANToken::RI_DECLARE:
-      debug("Keyword token: Declare");
-      parseDeclare();
-      break;
-    case GMANToken::RI_ATTRIBUTE:
-      debug("Keyword token: Attribute");
-      parseAttribute();
-      break;
-    case GMANToken::RI_WORLD_BEGIN:
-      somethingToMake = true;
-      renderMan.RiWorldBegin();
-      openWorld = gman::publishedLocation();
-      break;
-    case GMANToken::RI_WORLD_END:
-      debug("Keyword token: WorldEnd");
-      renderMan.RiWorldEnd();
-      openWorld.reset();
-      break;
-    case GMANToken::RI_ATTRIBUTE_BEGIN:
-      debug("Keyword token: AttributeBegin");
-      renderMan.RiAttributeBegin();
-      break;
-    case GMANToken::RI_ATTRIBUTE_END:
-      debug("Keyword token: AttributeEnd");
-      renderMan.RiAttributeEnd();
-      break;
-    case GMANToken::RI_TRANSFORM_BEGIN:
-      debug("Keyword token: TransformBegin");
-      renderMan.RiTransformBegin();
-      break;
-    case GMANToken::RI_TRANSFORM_END:
-      debug("Keyword token: TransformEnd");
-      renderMan.RiTransformEnd();
-      break;
-    case GMANToken::RI_FRAME_BEGIN:
-      debug("Keyword token: FrameBegin");
-      renderMan.RiFrameBegin(nextInt());
-      break;
-    case GMANToken::RI_FRAME_END:
-      debug("Keyword token: FrameEnd");
-      renderMan.RiFrameEnd();
-      break;
-    case GMANToken::RI_MOTION_BEGIN:
-      debug("Keyword token: MotionBegin");
-      parseMotionBegin();
-      break;
-    case GMANToken::RI_MOTION_END:
-      debug("Keyword token: MotionEnd");
-      parseMotionEnd();
-      break;
-    case GMANToken::RI_OBJECT_BEGIN:
-      debug("Keyword token: ObjectBegin");
-      parseObjectBegin();
-      break;
-    case GMANToken::RI_OBJECT_END:
-      debug("Keyword token: ObjectEnd");
-      parseObjectEnd();
-      break;
-    case GMANToken::RI_COLOR:
-      debug("Keyword token: Color");
-      parseColor();
-      break;
-    case GMANToken::RI_OPACITY:
-      debug("Keyword token: Opacity");
-      parseOpacity();
-      break;
-    case GMANToken::RI_LIGHT_SOURCE:
-      debug("Keyword token: LightSource");
-      parseLightSource();
-      break;
-    case GMANToken::RI_AREA_LIGHT_SOURCE:
-      debug("Keyword token: AreaLightSource");
-      parseAreaLightSource();
-      break;
-    case GMANToken::RI_SURFACE:
-      debug("Keyword token: Surface");
-      parseSurface();
-      break;
-    case GMANToken::RI_COORDINATE_SYSTEM:
-      debug("Keyword token: CoordinateSystem");
-      parseCoordinateSystem();
-      break;
-    case GMANToken::RI_COORD_SYS_TRANSFORM:
-      debug("Keyword token: CoordSysTransform");
-      parseCoordSysTransform();
-      break;
-    case GMANToken::RI_IDENTITY:
-      debug("Keyword token: Identity");
-      renderMan.RiIdentity();
-      break;
-    case GMANToken::RI_TRANSFORM:
-      debug("Keyword token: Transform");
-      parseTransform();
-      break;
-    case GMANToken::RI_CONCAT_TRANSFORM:
-      debug("Keyword token: ConcatTransform");
-      parseConcatTransform();
-      break;
-    case GMANToken::RI_TRANSLATE:
-      debug("Keyword token: Translate");
-      parseTranslate();
-      break;
-    case GMANToken::RI_ROTATE:
-      debug("Keyword token: Rotate");
-      parseRotate();
-      break;
-    case GMANToken::RI_SCALE:
-      debug("Keyword token: Scale");
-      parseScale();
-      break;
-    case GMANToken::RI_SPHERE:
-      debug("Keyword token: Sphere");
-      parseSphere();
-      break;
-    case GMANToken::RI_CONE:
-      debug("Keyword token: Cone");
-      parseCone();
-      break;
-    case GMANToken::RI_CYLINDER:
-      debug("Keyword token: Cylinder");
-      parseCylinder();
-      break;
-    case GMANToken::RI_SIDES:
-      debug("Keyword token: Sides");
-      parseSides();
-      break;
-    case GMANToken::RI_HYPERBOLOID:
-      debug("Keyword token: Hyperboloid");
-      parseHyperboloid();
-      break;
-    case GMANToken::RI_PARABOLOID:
-      debug("Keyword token: Paraboloid");
-      parseParaboloid();
-      break;
-    case GMANToken::RI_TORUS:
-      debug("Keyword token: Torus");
-      parseTorus();
-      break;
-    case GMANToken::RI_DISK:
-      debug("Keyword token: Disk");
-      parseDisk();
-      break;
-    case GMANToken::RI_POLYGON:
-      debug("Keyword token: Polygon");
-      parsePolygon();
-      break;
-    case GMANToken::RI_GENERAL_POLYGON:
-      debug("Keyword token: GeneralPolygon");
-      parseGeneralPolygon();
-      break;
-    case GMANToken::RI_POINTS:
-      debug("Keyword token: Points");
-      parsePoints();
-      break;
-    case GMANToken::RI_POINTS_POLYGONS:
-      debug("Keyword token: PointsPolygons");
-      parsePointsPolygons();
-      break;
-    case GMANToken::RI_POINTS_GENERAL_POLYGONS:
-      debug("Keyword token: PointsGeneralPolygons");
-      parsePointsGeneralPolygons();
-      break;
-    case GMANToken::RI_PATCH:
-      debug("Keyword token: Patch");
-      parsePatch();
-      break;
-    case GMANToken::RI_NU_PATCH:
-      debug("Keyword token: NuPatch");
-      parseNuPatch();
-      break;
-    case GMANToken::RI_PATCH_MESH:
-      debug("Keyword token: PatchMesh");
-      parsePatchMesh();
-      break;
-    case GMANToken::RI_TEXTURE_COORDINATES:
-      debug("Keyword token: TextureCoordinates");
-      parseTextureCoordinates();
-      break;
-    case GMANToken::RI_READ_ARCHIVE:
-      debug("Keyword token: ReadArchive");
-      parseReadArchive();
-      break;
-    case GMANToken::RI_OBJECT_INSTANCE:
-      debug("Keyword token: ObjectInstance");
-      parseObjectInstance();
-      break;
-    case GMANToken::RI_BASIS:
-      debug("Keyword token: Basis");
-      parseBasis();
-      break;
-    case GMANToken::RI_ATMOSPHERE:
-      debug("Keyword token: Atmosphere");
-      parseAtmosphere();
-      break;
-    case GMANToken::RI_DISPLACEMENT:
-      debug("Keyword token: Displacement");
-      parseDisplacement();
-      break;
-    case GMANToken::RI_IMAGER:
-      debug("Keyword token: Imager");
-      parseImager();
-      break;
-    case GMANToken::RI_ILLUMINATE:
-      debug("Keyword token: Illuminate");
-      parseIlluminate();
-      break;
-    case GMANToken::RI_CURVES:
-      debug("Keyword token: Curves (parse-only)");
-      parseCurves();
-      break;
-    case GMANToken::RI_BLOBBY:
-      debug("Keyword token: Blobby (parse-only)");
-      parseBlobby();
-      break;
-    case GMANToken::RI_SUBDIVISION_MESH:
-      debug("Keyword token: SubdivisionMesh");
-      parseSubdivisionMesh();
-      break;
-    case GMANToken::RI_PROCEDURAL:
-      debug("Keyword token: Procedural (parse-only)");
-      parseProcedural();
-      break;
-    case GMANToken::RI_SOLID_BEGIN:
-      debug("Keyword token: SolidBegin (parse-only)");
-      parseSolidBegin();
-      break;
-    case GMANToken::RI_SOLID_END:
-      debug("Keyword token: SolidEnd (parse-only)");
-      parseSolidEnd();
-      break;
-    case GMANToken::RI_DETAIL:
-      debug("Keyword token: Detail (parse-only)");
-      parseDetail();
-      break;
-    case GMANToken::RI_DETAIL_RANGE:
-      debug("Keyword token: DetailRange (parse-only)");
-      parseDetailRange();
-      break;
-    case GMANToken::RI_RELATIVE_DETAIL:
-      debug("Keyword token: RelativeDetail (parse-only)");
-      parseRelativeDetail();
-      break;
-    case GMANToken::RI_SKEW:
-      debug("Keyword token: Skew (parse-only)");
-      parseSkew();
-      break;
-    case GMANToken::RI_MATTE:
-      debug("Keyword token: Matte (parse-only)");
-      parseMatte();
-      break;
-    case GMANToken::RI_TRIM_CURVE:
-      debug("Keyword token: TrimCurve (parse-only)");
-      parseTrimCurve();
-      break;
-    case GMANToken::RI_ERROR_HANDLER:
-      debug("Keyword token: ErrorHandler (parse-only)");
-      parseErrorHandler();
-      break;
-    case GMANToken::RI_ARCHIVE_RECORD:
-      debug("Keyword token: ArchiveRecord (parse-only)");
-      parseArchiveRecord();
-      break;
-    case GMANToken::RI_MAKE_TEXTURE:
-      debug("Keyword token: MakeTexture");
-      parseMakeTexture();
-      break;
-    case GMANToken::RI_MAKE_BUMP:
-      debug("Keyword token: MakeBump (parse-only)");
-      parseMakeBump();
-      break;
-    case GMANToken::RI_MAKE_LAT_LONG_ENVIRONMENT:
-      debug("Keyword token: MakeLatLongEnvironment");
-      parseMakeLatLongEnvironment();
-      break;
-    case GMANToken::RI_MAKE_CUBE_FACE_ENVIRONMENT:
-      debug("Keyword token: MakeCubeFaceEnvironment (parse-only)");
-      parseMakeCubeFaceEnvironment();
-      break;
-    case GMANToken::RI_MAKE_SHADOW:
-      debug("Keyword token: MakeShadow (parse-only)");
-      parseMakeShadow();
-      break;
-    case GMANToken::RI_IF_BEGIN:
-      debug("Keyword token: IfBegin (parse-only)");
-      parseIfBegin();
-      break;
-    case GMANToken::RI_ELSE_IF:
-      debug("Keyword token: ElseIf (parse-only)");
-      parseElseIf();
-      break;
-    case GMANToken::RI_ELSE:
-      debug("Keyword token: Else (parse-only)");
-      parseElse();
-      break;
-    case GMANToken::RI_IF_END:
-      debug("Keyword token: IfEnd (parse-only)");
-      parseIfEnd();
-      break;
-    case GMANToken::RI_PIXEL_FILTER:
-      debug("Keyword token: PixelFilter (parse-only)");
-      parsePixelFilter();
-      break;
-    case GMANToken::RI_UNKNOWN_REQUEST:
-      skipUnknownRequest(tok.getString());
-      break;
+    case GMANToken::WORD: {
+      auto const* const request = findRequest(tok.getString());
+      if (request == nullptr) {
+        debug("Unrecognized keyword: '{}'", tok.getString());
+        skipUnknownRequest(tok.getString());
+        break;
+      }
+      debug("Keyword token: {}", request->name);
+      (this->*request->parse)();
+      break;
+    }
     default:
       debug("Unknown token type: {}", static_cast<int>(tok.getType()));
       auto error = errorAtToken(tok, RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
@@ -916,6 +630,31 @@ std::string GMANRIBParse::copyStringToken() {
 
   return tok.getString();
 }
+
+void GMANRIBParse::parseVersion() { nextFloat(); }
+
+void GMANRIBParse::parseFrameBegin() { renderMan.RiFrameBegin(nextInt()); }
+
+void GMANRIBParse::parseFrameEnd() { renderMan.RiFrameEnd(); }
+
+void GMANRIBParse::parseWorldBegin() {
+  somethingToMake = true;
+  renderMan.RiWorldBegin();
+  openWorld = gman::publishedLocation();
+}
+
+void GMANRIBParse::parseWorldEnd() {
+  renderMan.RiWorldEnd();
+  openWorld.reset();
+}
+
+void GMANRIBParse::parseAttributeBegin() { renderMan.RiAttributeBegin(); }
+
+void GMANRIBParse::parseAttributeEnd() { renderMan.RiAttributeEnd(); }
+
+void GMANRIBParse::parseTransformBegin() { renderMan.RiTransformBegin(); }
+
+void GMANRIBParse::parseTransformEnd() { renderMan.RiTransformEnd(); }
 
 void GMANRIBParse::parseOption() {
   const auto name = copyStringToken();
@@ -980,6 +719,8 @@ void GMANRIBParse::parseOrientation() {
 
   renderMan.RiOrientation(orientation.c_str());
 }
+
+void GMANRIBParse::parseReverseOrientation() { renderMan.RiReverseOrientation(); }
 
 void GMANRIBParse::parsePixelSamples() {
 
@@ -1174,6 +915,8 @@ void GMANRIBParse::parseCoordSysTransform() {
 
   renderMan.RiCoordSysTransform(name.c_str());
 }
+
+void GMANRIBParse::parseIdentity() { renderMan.RiIdentity(); }
 
 void GMANRIBParse::parseTransform() {
   auto tokenVector = parseArray();
@@ -2008,9 +1751,9 @@ void GMANRIBParse::skipUnknownRequest(const std::string& name) {
     warning("RIB: skipping unrecognized request \"{}\"", name.c_str());
   }
 
-  // Consume everything up to the next request we do recognize, balancing
-  // brackets so a parameter list spread across hundreds of lines does not
-  // fool this into stopping early.
+  // Consume everything up to the next word outside brackets, a request or
+  // not, balancing brackets so a parameter list spread across hundreds of
+  // lines does not fool this into stopping early.
   auto depth = 0;
   while (true) {
     auto const& tok = peekToken();

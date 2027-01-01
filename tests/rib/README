@@ -43,7 +43,7 @@ together under perspective: an asymmetric `ScreenWindow` shifting the visible
 frustum off-centre, then `CropWindow` rendering only a sub-window of that
 already-shifted result -- the combination `orthowindow.rib` and
 `cropwindow_test.cpp` test in isolation but not together.
-`FrameAspectRatio` has no tokenizer entry; included here to prove it is
+`FrameAspectRatio` has no row in the request table; included here to prove it is
 warned-and-skipped, not a parse desync. Not third-party.
 
 ## clipping.rib

@@ -65,7 +65,8 @@ int main() {
     std::istringstream stream(std::string("matte") + '\xC3');
     GMANRIBTokenize tokenizer;
     const GMANToken token = tokenizer.getNext(stream);
-    check(token.getType() == GMANToken::RI_MATTE, "keyword: high byte delimits 'matte' into RI_MATTE");
+    check(token.getType() == GMANToken::WORD && token.getString() == "matte",
+          "keyword: high byte delimits 'matte' into a WORD");
 
     const ThrowResult thrown = expectThrow(tokenizer, stream);
     check(thrown.threw, "keyword: the high byte itself throws on the next getNext");

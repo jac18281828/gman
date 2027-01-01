@@ -67,7 +67,7 @@ int main(int argc, char* argv[]) {
   // requests whose array lengths a miscount would desync and requests no other
   // scene names.
   // Each row runs three checks: gman exits 0, the Sphere after the request
-  // parses and the tokenizer recognizes the request. ifelse.rib and solid.rib
+  // parses and the parser recognizes the request. ifelse.rib and solid.rib
   // each cover a pair of requests that only mean anything together
   // (IfBegin/ElseIf/Else/IfEnd, SolidBegin/SolidEnd).
   // motion.rib covers MotionBegin/MotionEnd and object.rib covers
@@ -120,10 +120,9 @@ int main(int argc, char* argv[]) {
           fixture + ": the Sphere after it still parses (no desync)");
     // Exit 0 and a parsed Sphere are also what an *unrecognized* request
     // produces, since the front end warns and skips those by design. Without
-    // this line, deleting a keyword from the tokenizer leaves the whole
-    // table green.
-    check(r.output.find("Unrecognized keyword") == std::string::npos,
-          fixture + ": the tokenizer recognizes the request");
+    // this line, deleting a row from the request table leaves every check
+    // green.
+    check(r.output.find("Unrecognized keyword") == std::string::npos, fixture + ": the parser recognizes the request");
   }
 
   // A token that runs to end of input with no trailing delimiter must

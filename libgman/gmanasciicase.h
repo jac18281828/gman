@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <string_view>
 
@@ -49,5 +50,13 @@ constexpr bool equalsIgnoreCase(std::string_view a, std::string_view b) {
   }
   return true;
 }
+
+// Orders texts by their bytes folded by asciiLower, so that two texts are
+// equivalent exactly when equalsIgnoreCase holds for them.
+struct LessIgnoreCase {
+  constexpr bool operator()(std::string_view a, std::string_view b) const {
+    return std::ranges::lexicographical_compare(a, b, {}, asciiLower, asciiLower);
+  }
+};
 
 } // namespace gman

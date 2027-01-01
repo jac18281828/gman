@@ -17,11 +17,11 @@
  */
 
 /*
- * gman::asciiLower and gman::equalsIgnoreCase fold only the ASCII letters,
- * whatever the process's locale. Proved over every byte against the table
- * the definition gives, against std::tolower under the "C" locale, against
- * each locale this host offers whose std::tolower folds more, at the bytes
- * beside each letter range, on text, and in constant expressions.
+ * gman::asciiLower, gman::equalsIgnoreCase and gman::LessIgnoreCase fold only
+ * the ASCII letters, whatever the process's locale. Proved over every byte
+ * against the table the definition gives, against std::tolower under the "C"
+ * locale, against each locale this host offers whose std::tolower folds more,
+ * at the bytes beside each letter range, on text, and in constant expressions.
  */
 
 #include <array>
@@ -74,9 +74,29 @@ bool equalsEveryBytePairAsTheTable() {
   return true;
 }
 
+bool ordersEveryBytePairAsEquality() {
+  const auto less = gman::LessIgnoreCase{};
+  for (auto left = std::size_t{0}; left < ByteCount; ++left) {
+    for (auto right = std::size_t{0}; right < ByteCount; ++right) {
+      const auto leftByte = static_cast<char>(left);
+      const auto rightByte = static_cast<char>(right);
+      const auto before = less({&leftByte, 1}, {&rightByte, 1});
+      const auto after = less({&rightByte, 1}, {&leftByte, 1});
+      if (before && after) {
+        return false;
+      }
+      if ((!before && !after) != gman::equalsIgnoreCase({&leftByte, 1}, {&rightByte, 1})) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 void checkEveryByte() {
   check(foldsEveryByteAsTheTable(), "every byte folds as the ASCII table says");
   check(equalsEveryBytePairAsTheTable(), "every pair of single bytes compares as the ASCII table says");
+  check(ordersEveryBytePairAsEquality(), "every pair of single bytes orders one way, or neither when equal");
 }
 
 void checkCLocale() {
@@ -100,6 +120,8 @@ void checkOtherLocales() {
           std::string("under locale ") + name + " every byte folds as the ASCII table says");
     check(equalsEveryBytePairAsTheTable(),
           std::string("under locale ") + name + " every pair of single bytes compares as the ASCII table says");
+    check(ordersEveryBytePairAsEquality(),
+          std::string("under locale ") + name + " every pair of single bytes orders as it compares");
   }
   std::printf("%d of %zu locales set\n", setCount, names.size());
   check(std::setlocale(LC_CTYPE, "C") != nullptr, "the C locale is restored");
@@ -133,6 +155,19 @@ void checkEqualsIgnoreCase() {
   check(equalsIgnoreCase("\xC3\xA9", "\xC3\xA9"), "UTF-8 e-acute equals itself");
 }
 
+void checkLessIgnoreCase() {
+  const auto less = gman::LessIgnoreCase{};
+  check(less("World", "WorldBegin"), "a prefix orders before the longer text");
+  check(!less("WorldBegin", "World"), "the longer text does not order before its prefix");
+  check(less("", "x"), "empty orders before non-empty");
+  check(!less("x", ""), "non-empty does not order before empty");
+  check(!less("", ""), "empty does not order before itself");
+}
+
+static_assert(gman::LessIgnoreCase{}("World", "worldBegin"));
+static_assert(!gman::LessIgnoreCase{}("WorldBegin", "worldbegin"));
+static_assert(!gman::LessIgnoreCase{}("worldbegin", "WorldBegin"));
+static_assert(gman::LessIgnoreCase{}("apple", "Banana"));
 static_assert(gman::asciiLower('A') == 'a');
 static_assert(gman::asciiLower('Z') == 'z');
 static_assert(gman::asciiLower('m') == 'm');
@@ -166,6 +201,7 @@ int main() {
   checkOtherLocales();
   checkBoundaries();
   checkEqualsIgnoreCase();
+  checkLessIgnoreCase();
 
-  return checkSummary("asciiLower and equalsIgnoreCase fold ASCII letters only, in every locale");
+  return checkSummary("asciiLower, equalsIgnoreCase and LessIgnoreCase fold ASCII letters only, in every locale");
 }

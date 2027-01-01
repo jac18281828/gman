@@ -1393,9 +1393,9 @@ target_link_libraries(gman_ribintegerparse PRIVATE gman gman_internal_headers)
 add_test(NAME ribintegerparse COMMAND gman_ribintegerparse)
 set_tests_properties(ribintegerparse PROPERTIES LABELS unit)
 
-# gman::asciiLower and gman::equalsIgnoreCase fold only the ASCII letters,
-# whatever the locale: every byte, the C locale, each locale the host has, the
-# bytes beside each letter range and constant evaluation. See
+# gman::asciiLower, gman::equalsIgnoreCase and gman::LessIgnoreCase fold only
+# the ASCII letters, whatever the locale: every byte, the C locale, each locale
+# the host has, the bytes beside each letter range and constant evaluation. See
 # tests/asciicase_test.cpp.
 add_executable(gman_asciicase asciicase_test.cpp)
 target_link_libraries(gman_asciicase PRIVATE gman_internal_headers)
@@ -1403,8 +1403,9 @@ target_link_libraries(gman_asciicase PRIVATE gman_internal_headers)
 add_test(NAME asciicase COMMAND gman_asciicase)
 set_tests_properties(asciicase PROPERTIES LABELS unit)
 
-# GMANRIBTokenize::getNext matches a request name without regard to ASCII
-# case. See tests/ribrequestcase_test.cpp.
+# GMANRIBParse::findRequest matches a request name without regard to ASCII
+# case, and GMANRIBTokenize::getNext keeps the author's spelling. See
+# tests/ribrequestcase_test.cpp.
 add_executable(gman_ribrequestcase ribrequestcase_test.cpp)
 target_link_libraries(gman_ribrequestcase PRIVATE gman gman_internal_headers)
 
@@ -6612,6 +6613,23 @@ add_test(NAME riblocationscope
   COMMAND gman_riblocationscope
   WORKING_DIRECTORY "${GMAN_RIBLOCATIONSCOPE_WORKDIR}")
 set_tests_properties(riblocationscope PROPERTIES
+  ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
+  LABELS integration)
+
+# Each row of the RIB parser's request table runs its own function. See
+# tests/ribrequesttable_test.cpp.
+add_executable(gman_ribrequesttable ribrequesttable_test.cpp
+  "${CMAKE_SOURCE_DIR}/libgmanrib/gmanascii.cpp")
+target_include_directories(gman_ribrequesttable PRIVATE "${CMAKE_SOURCE_DIR}/libgmanrib")
+target_link_libraries(gman_ribrequesttable PRIVATE gman gman_internal_headers)
+
+set(GMAN_RIBREQUESTTABLE_WORKDIR "${CMAKE_CURRENT_BINARY_DIR}/ribrequesttable-run")
+file(MAKE_DIRECTORY "${GMAN_RIBREQUESTTABLE_WORKDIR}")
+
+add_test(NAME ribrequesttable
+  COMMAND gman_ribrequesttable
+  WORKING_DIRECTORY "${GMAN_RIBREQUESTTABLE_WORKDIR}")
+set_tests_properties(ribrequesttable PROPERTIES
   ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
   LABELS integration)
 

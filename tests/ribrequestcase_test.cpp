@@ -19,33 +19,27 @@
  */
 
 /*
- * GMANRIBTokenize::getNext matches a RIB request name without regard to
- * ASCII case. A request spelled in upper, lower or mixed case gives one
- * token type, and a name one letter longer or one letter shorter than a
- * request is no request. No row starts with 'e': a lowercase request that
- * starts with 'e' is tokenized as a number.
+ * GMANRIBParse::findRequest matches a RIB request name without regard to ASCII
+ * case. Every name of GMANRIBParse::requests() is found in its own spelling, in
+ * upper case, in lower case and in both alternating cases, a name one letter
+ * longer or one letter shorter finds nothing, and no two rows share a name when
+ * case is ignored. GMANRIBTokenize::getNext returns a request as a WORD in the
+ * author's spelling.
  */
 
+#include <algorithm>
 #include <cctype>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.h"
+#include "gmanasciicase.h"
+#include "gmanribparse.h"
 #include "gmanribtokenize.h"
 
 namespace {
-
-struct RequestRow {
-  std::string name;
-  GMANToken::TokenType type;
-};
-
-GMANToken::TokenType tokenTypeOf(std::string const& text) {
-  auto stream = std::istringstream(text);
-  auto tokenizer = GMANRIBTokenize();
-  return tokenizer.getNext(stream).getType();
-}
 
 std::string withCase(std::string const& text, bool upperFirst) {
   auto spelled = text;
@@ -66,33 +60,40 @@ std::string folded(std::string const& text, int (*fold)(int)) {
   return spelled;
 }
 
+void checkRow(GMANRIBParse::Request const& row) {
+  const auto name = std::string(row.name);
+  const auto spellings = std::vector<std::string>{name, folded(name, [](int c) { return std::toupper(c); }),
+                                                  folded(name, [](int c) { return std::tolower(c); }),
+                                                  withCase(name, true), withCase(name, false)};
+  for (auto const& spelling : spellings) {
+    check(GMANRIBParse::findRequest(spelling) == &row, spelling + ": the row of " + name);
+  }
+
+  const auto longer = name + "s";
+  check(GMANRIBParse::findRequest(longer) == nullptr, longer + ": no request");
+  const auto shorter = name.substr(0, name.size() - 1);
+  check(GMANRIBParse::findRequest(shorter) == nullptr, shorter + ": no request");
+
+  const auto sameName = std::ranges::count_if(
+      GMANRIBParse::requests(), [&row](auto const& other) { return gman::equalsIgnoreCase(other.name, row.name); });
+  check(sameName == 1, name + ": one row has this name");
+}
+
+void checkTokenizerKeepsTheSpelling() {
+  auto stream = std::istringstream("wOrLdBeGiN");
+  auto tokenizer = GMANRIBTokenize();
+  const auto token = tokenizer.getNext(stream);
+  check(token.getType() == GMANToken::WORD, "a request is tokenized as a WORD");
+  check(token.getString() == "wOrLdBeGiN", "the WORD holds the author's spelling");
+}
+
 } // namespace
 
 int main() {
-  const auto rows = std::vector<RequestRow>{
-      {"sphere", GMANToken::RI_SPHERE},
-      {"worldBegin", GMANToken::RI_WORLD_BEGIN},
-      {"attributeBegin", GMANToken::RI_ATTRIBUTE_BEGIN},
-      {"pointsGeneralPolygons", GMANToken::RI_POINTS_GENERAL_POLYGONS},
-  };
-  for (auto const& row : rows) {
-    const auto spellings = std::vector<std::string>{row.name, folded(row.name, [](int c) { return std::toupper(c); }),
-                                                    folded(row.name, [](int c) { return std::tolower(c); }),
-                                                    withCase(row.name, true), withCase(row.name, false)};
-    for (auto const& spelling : spellings) {
-      check(tokenTypeOf(spelling) == row.type, spelling + ": the token type of " + row.name);
-    }
-
-    const auto longer = row.name + "s";
-    check(tokenTypeOf(longer) == GMANToken::RI_UNKNOWN_REQUEST, longer + ": no request");
-    const auto longerUpper = folded(longer, [](int c) { return std::toupper(c); });
-    check(tokenTypeOf(longerUpper) == GMANToken::RI_UNKNOWN_REQUEST, longerUpper + ": no request");
-
-    const auto shorter = row.name.substr(0, row.name.size() - 1);
-    check(tokenTypeOf(shorter) == GMANToken::RI_UNKNOWN_REQUEST, shorter + ": no request");
-    const auto shorterUpper = folded(shorter, [](int c) { return std::toupper(c); });
-    check(tokenTypeOf(shorterUpper) == GMANToken::RI_UNKNOWN_REQUEST, shorterUpper + ": no request");
+  for (auto const& row : GMANRIBParse::requests()) {
+    checkRow(row);
   }
+  checkTokenizerKeepsTheSpelling();
 
   return checkSummary("RIB request names match without regard to ASCII case");
 }
