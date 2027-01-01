@@ -82,7 +82,7 @@ void checkRow(GMANRIBParse::Request const& row) {
 void checkTokenizerKeepsTheSpelling() {
   auto stream = std::istringstream("wOrLdBeGiN");
   auto tokenizer = GMANRIBTokenize();
-  const auto token = tokenizer.getNext(stream);
+  const auto token = tokenizer.getNext(*stream.rdbuf());
   check(token.getType() == GMANToken::WORD, "a request is tokenized as a WORD");
   check(token.getString() == "wOrLdBeGiN", "the WORD holds the author's spelling");
 }

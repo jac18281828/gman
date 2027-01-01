@@ -57,7 +57,7 @@ Outcome tokenize(std::string const& literal) {
   auto tokenizer = GMANRIBTokenize();
   auto outcome = Outcome();
   try {
-    const auto token = tokenizer.getNext(stream);
+    const auto token = tokenizer.getNext(*stream.rdbuf());
     outcome.type = token.getType();
     if (outcome.type == GMANToken::LONGINT) {
       outcome.integer = token.getInt();

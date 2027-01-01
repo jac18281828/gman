@@ -32,8 +32,6 @@
                       * transitively the way libc++ does */
 #include <filesystem>
 #include <format>
-#include <ios>
-#include <istream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -300,8 +298,8 @@ public:
   }
 
 protected:
-  // No room is kept for putback: the tokenizer puts back only the character it
-  // has just read, which is still in the buffer.
+  // No room is kept for putback: the tokenizer looks at a character before it
+  // takes it.
   int_type underflow() override {
     auto const count = gzread(file.get(), buffer.data(), static_cast<unsigned>(buffer.size()));
     if (count > 0) {
@@ -333,22 +331,6 @@ private:
   std::vector<char> buffer;
 };
 
-// A stream over a RibBuffer of its own. Construction reads the first buffer,
-// so a path that opens and cannot be read, as a directory does, fails there. A
-// failed read leaves the stream as the GMANError that the buffer throws.
-class RibStream : public std::istream {
-public:
-  explicit RibStream(std::string const& path) : std::istream(nullptr), bytes(path) {
-    rdbuf(&bytes);
-    // badbit alone: eofbit and failbit mark the true end of the file.
-    exceptions(std::ios::badbit);
-    static_cast<void>(bytes.sgetc());
-  }
-
-private:
-  RibBuffer bytes;
-};
-
 } // namespace
 
 /*
@@ -366,7 +348,7 @@ const int GMANRIBParse::maxArchiveDepth = 64;
 
 // default constructor
 GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken name)
-    : renderMan(renderman), ribStream(openRibStream(rib)), ribPath(rib) {
+    : renderMan(renderman), ribBuffer(openRibBuffer(rib)), ribPath(rib) {
   includeDirs.push_back(dirName(std::string(rib)));
   openArchives.push_back(canonicalOrSelf(std::string(rib)));
 
@@ -1376,12 +1358,12 @@ void GMANRIBParse::parseReadArchive() {
     }
   }
 
-  auto savedStream = std::move(ribStream);
+  auto savedBuffer = std::move(ribBuffer);
   const auto savedLookAhead = lookAheadToken;
   const auto savedLine = tokenizer.getLine();
   lookAheadToken = GMANToken();
 
-  ribStream = openRibStream(resolved);
+  ribBuffer = openRibBuffer(resolved);
   openArchives.push_back(canonicalPath);
   includeDirs.push_back(dirName(canonicalPath));
   tokenizer.resumeAtLine(1);
@@ -1392,7 +1374,7 @@ void GMANRIBParse::parseReadArchive() {
   } catch (GMANError&) {
     includeDirs.pop_back();
     openArchives.pop_back();
-    ribStream = std::move(savedStream);
+    ribBuffer = std::move(savedBuffer);
     lookAheadToken = savedLookAhead;
     tokenizer.resumeAtLine(savedLine);
     throw;
@@ -1400,7 +1382,7 @@ void GMANRIBParse::parseReadArchive() {
 
   includeDirs.pop_back();
   openArchives.pop_back();
-  ribStream = std::move(savedStream);
+  ribBuffer = std::move(savedBuffer);
   lookAheadToken = savedLookAhead;
   tokenizer.resumeAtLine(savedLine);
 }
@@ -1948,7 +1930,7 @@ void GMANRIBParse::freePendingParams() {
 
 const GMANToken& GMANRIBParse::nextToken() {
   if (lookAheadToken.getType() == GMANToken::UNKNOWN) {
-    currentToken = tokenizer.getNext(*ribStream);
+    currentToken = tokenizer.getNext(*ribBuffer);
   } else {
     currentToken = lookAheadToken;
     lookAheadToken = GMANToken();
@@ -1959,14 +1941,18 @@ const GMANToken& GMANRIBParse::nextToken() {
 
 const GMANToken& GMANRIBParse::peekToken() {
   if (lookAheadToken.getType() == GMANToken::UNKNOWN) {
-    lookAheadToken = tokenizer.getNext(*ribStream);
+    lookAheadToken = tokenizer.getNext(*ribBuffer);
   }
 
   return lookAheadToken;
 }
 
-std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& path) {
-  return std::make_unique<RibStream>(path);
+std::unique_ptr<std::streambuf> GMANRIBParse::openRibBuffer(const std::string& path) {
+  auto bytes = std::make_unique<RibBuffer>(path);
+  // The first read happens here, so a path that opens and cannot be read, as a
+  // directory does, fails at the open.
+  static_cast<void>(bytes->sgetc());
+  return bytes;
 }
 
 std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {

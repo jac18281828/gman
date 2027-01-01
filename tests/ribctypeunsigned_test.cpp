@@ -48,7 +48,7 @@ struct ThrowResult {
 ThrowResult expectThrow(GMANRIBTokenize& tokenizer, std::istream& stream) {
   ThrowResult result;
   try {
-    tokenizer.getNext(stream);
+    tokenizer.getNext(*stream.rdbuf());
   } catch (GMANError const& error) {
     result.threw = true;
     result.code = error.getCode();
@@ -64,7 +64,7 @@ int main() {
   {
     std::istringstream stream(std::string("matte") + '\xC3');
     GMANRIBTokenize tokenizer;
-    const GMANToken token = tokenizer.getNext(stream);
+    const GMANToken token = tokenizer.getNext(*stream.rdbuf());
     check(token.getType() == GMANToken::WORD && token.getString() == "matte",
           "keyword: high byte delimits 'matte' into a WORD");
 
@@ -77,7 +77,7 @@ int main() {
   {
     std::istringstream stream(std::string("12") + '\xC3');
     GMANRIBTokenize tokenizer;
-    const GMANToken token = tokenizer.getNext(stream);
+    const GMANToken token = tokenizer.getNext(*stream.rdbuf());
     check(token.getType() == GMANToken::LONGINT, "number: high byte delimits '12' into a LONGINT");
     check(token.getInt() == 12, "number: the LONGINT reads back as 12");
 
@@ -110,7 +110,7 @@ int main() {
     input += '\"';
     std::istringstream stream(input);
     GMANRIBTokenize tokenizer;
-    const std::string decoded = tokenizer.getNext(stream).getString();
+    const std::string decoded = tokenizer.getNext(*stream.rdbuf()).getString();
     check(decoded.size() == 2 && static_cast<unsigned char>(decoded[0]) == 0xC3 &&
               static_cast<unsigned char>(decoded[1]) == 0xA9,
           "string: the two high bytes decode back untouched, in order");
@@ -123,7 +123,7 @@ int main() {
     input += " bad comment\n42";
     std::istringstream stream(input);
     GMANRIBTokenize tokenizer;
-    const GMANToken token = tokenizer.getNext(stream);
+    const GMANToken token = tokenizer.getNext(*stream.rdbuf());
     check(token.getType() == GMANToken::LONGINT, "comment: the token after a high byte in a comment is a LONGINT");
     check(token.getInt() == 42, "comment: that LONGINT reads back as 42");
   }

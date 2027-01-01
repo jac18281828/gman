@@ -25,12 +25,12 @@
 
 #pragma once
 
-#include <istream>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <span>
+#include <streambuf>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,7 +77,7 @@ private:
 
   // the token stream currently being read -- the top-level RIB file or,
   // while inside ReadArchive, the archive
-  std::unique_ptr<std::istream> ribStream;
+  std::unique_ptr<std::streambuf> ribBuffer;
 
   // the top-level RIB as gman was given it, named in every error raised while
   // it parses
@@ -217,8 +217,8 @@ private:
   // opens path once and reads it as a stream, decompressing it on the way if it
   // is gzip'd (detected by magic bytes, not by extension). Throws GMANError
   // RIE_NOFILE for a path that cannot be opened and RIE_BADFILE for one that
-  // cannot be read, as the stream does at a later fault.
-  static std::unique_ptr<std::istream> openRibStream(const std::string& path);
+  // cannot be read, as the buffer does at a later fault.
+  static std::unique_ptr<std::streambuf> openRibBuffer(const std::string& path);
 
   // an unrecognized keyword: warn once per name, then consume its arguments
   // by balancing brackets so the token stream stays in sync, without

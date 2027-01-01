@@ -26,7 +26,7 @@
 #pragma once
 
 #include <cctype>
-#include <istream>
+#include <streambuf>
 #include <string>
 
 #include "ri.h"
@@ -146,7 +146,7 @@ private:
   int line{1};
 
   /* private methods */
-  // A byte read off the stream may be negative on a signed-char platform;
+  // A byte read off the buffer may be negative on a signed-char platform;
   // std::isalnum/std::isdigit take an unsigned char or EOF, nothing else.
   bool isKeyToken(char c) const {
     if (std::isalnum(static_cast<unsigned char>(c)))
@@ -160,41 +160,42 @@ private:
     return (std::isdigit(static_cast<unsigned char>(c)) || (c == '.') || (c == '-') || c == '+' || c == 'e');
   };
 
-  const GMANToken readToken(std::istream& ribFile);
+  const GMANToken readToken(std::streambuf& characters);
 
-  // Reads and puts back characters through these so every newline the
-  // stream yields is counted exactly once.
-  bool readChar(std::istream& ribFile, char& c);
+  // A character is looked at before it is taken, so none is put back.
+  // Taking through readChar counts every newline exactly once. Both return
+  // false at the end of the characters.
+  static bool peekChar(std::streambuf& characters, char& c);
 
-  void unreadChar(std::istream& ribFile, char c);
+  bool readChar(std::streambuf& characters, char& c);
 
-  const GMANToken parseKeyword(std::istream& ribFile);
+  const GMANToken parseKeyword(std::streambuf& characters);
 
-  const GMANToken parseString(std::istream& ribFile);
+  const GMANToken parseString(std::streambuf& characters);
 
   // Consumes the character(s) after a backslash already read by parseString
   // and appends the decoded result to buffer. Returns false only when the
-  // backslash itself is the last character in the stream, leaving buffer
+  // backslash itself is the last character of all, leaving buffer
   // unchanged so parseString's caller can stop exactly as it does for any
   // other unterminated string.
-  bool decodeEscape(std::istream& ribFile);
+  bool decodeEscape(std::streambuf& characters);
 
-  const GMANToken parseNum(std::istream& ribFile);
+  const GMANToken parseNum(std::streambuf& characters);
 
-  void consumeWhitespace(std::istream& ribFile);
+  void consumeWhitespace(std::streambuf& characters);
 
 public:
   GMANRIBTokenize(); // default constructor
 
   ~GMANRIBTokenize(); // default destructor
 
-  // ribFile is any character stream, not necessarily a file.
+  // characters is any stream buffer, not necessarily a file's.
   // Each token carries the line of its first character, counting every
   // newline in comments, strings and backslash continuations.
-  const GMANToken getNext(std::istream& ribFile);
+  const GMANToken getNext(std::streambuf& characters);
 
   // The line of the next character getNext reads, for a caller that suspends
-  // this stream to read another and resumes it later.
+  // these characters to read others and resumes them later.
   int getLine() const { return line; }
 
   void resumeAtLine(int resumedLine) { line = resumedLine; }

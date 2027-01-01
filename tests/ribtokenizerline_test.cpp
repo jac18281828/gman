@@ -20,8 +20,8 @@
 
 /*
  * GMANRIBTokenize::getNext stamps each token with the 1-based line of its
- * first character. Every newline the stream yields counts once: the one a
- * keyword or number puts back, the ones inside a comment or a string, and
+ * first character. Every newline the stream yields counts once: the one
+ * after a keyword or number, the ones inside a comment or a string, and
  * the one a backslash continuation swallows.
  */
 
@@ -39,7 +39,7 @@ std::vector<int> linesOf(std::string const& text) {
   auto tokenizer = GMANRIBTokenize();
   auto lines = std::vector<int>();
   while (true) {
-    const auto token = tokenizer.getNext(stream);
+    const auto token = tokenizer.getNext(*stream.rdbuf());
     if (token.getType() == GMANToken::END_OF_FILE) {
       break;
     }
@@ -86,9 +86,9 @@ int main() {
   {
     auto stream = std::istringstream("Sphere\n");
     auto tokenizer = GMANRIBTokenize();
-    const auto first = tokenizer.getNext(stream);
+    const auto first = tokenizer.getNext(*stream.rdbuf());
     check(first.getLine() == 1, "the first token is on line 1");
-    const auto end = tokenizer.getNext(stream);
+    const auto end = tokenizer.getNext(*stream.rdbuf());
     check(end.getType() == GMANToken::END_OF_FILE && end.getLine() == 2, "end of file is on the line after the last");
   }
 
@@ -96,12 +96,12 @@ int main() {
     auto outer = std::istringstream("Sphere\nCone\n");
     auto inner = std::istringstream("Disk\n");
     auto tokenizer = GMANRIBTokenize();
-    tokenizer.getNext(outer);
+    tokenizer.getNext(*outer.rdbuf());
     const auto resumeAt = tokenizer.getLine();
     tokenizer.resumeAtLine(1);
-    const auto disk = tokenizer.getNext(inner);
+    const auto disk = tokenizer.getNext(*inner.rdbuf());
     tokenizer.resumeAtLine(resumeAt);
-    const auto cone = tokenizer.getNext(outer);
+    const auto cone = tokenizer.getNext(*outer.rdbuf());
     check(disk.getLine() == 1, "a resumed stream counts from line 1");
     check(cone.getLine() == 2, "the suspended stream resumes at the line it left");
   }
