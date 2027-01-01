@@ -23,8 +23,9 @@
  * parsed from a file of its own, followed by a Sphere, into the RIB writer,
  * which writes a line for each Ri call that arrives. A function that reads too
  * few arguments leaves a value to be reported, and one that reads too many
- * takes the Sphere. The log names each request as the table spells it, and
- * each word that no row names.
+ * takes the Sphere. Requests that read the same arguments and make no call,
+ * such as SolidBegin and IfBegin, cannot be told apart here. The log names each
+ * request as the table spells it, and each word that no row names.
  */
 
 #include <algorithm>
@@ -288,6 +289,7 @@ void checkUnknownRequests() {
 void checkDebugSpelling() {
   auto written = std::vector<std::string>();
   const auto log = logOf("ribrequesttable_spelling", "WORLDBEGIN\nworldend\nSOLIDEND\n", written);
+  check(written == std::vector<std::string>{"WorldBegin", "WorldEnd"}, "any spelling makes the request's call");
   checkCount(log, "GMAN DEBUG: Keyword token: WorldBegin", 1);
   checkCount(log, "GMAN DEBUG: Keyword token: WorldEnd", 1);
   checkCount(log, "GMAN DEBUG: Keyword token: SolidEnd", 1);
