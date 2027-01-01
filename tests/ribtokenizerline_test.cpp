@@ -92,19 +92,5 @@ int main() {
     check(end.getType() == GMANToken::END_OF_FILE && end.getLine() == 2, "end of file is on the line after the last");
   }
 
-  {
-    auto outer = std::istringstream("Sphere\nCone\n");
-    auto inner = std::istringstream("Disk\n");
-    auto tokenizer = GMANRIBTokenize();
-    tokenizer.getNext(*outer.rdbuf());
-    const auto resumeAt = tokenizer.getLine();
-    tokenizer.resumeAtLine(1);
-    const auto disk = tokenizer.getNext(*inner.rdbuf());
-    tokenizer.resumeAtLine(resumeAt);
-    const auto cone = tokenizer.getNext(*outer.rdbuf());
-    check(disk.getLine() == 1, "a resumed stream counts from line 1");
-    check(cone.getLine() == 2, "the suspended stream resumes at the line it left");
-  }
-
   return checkSummary("every token carries the line of its first character");
 }

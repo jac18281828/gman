@@ -1,4 +1,4 @@
-# A bracketed array with no closing bracket. GMANRIBParse::parseArray must
+# A bracketed array with no closing bracket. gman::rib::Reader must
 # stop at EOF (or the next keyword) rather than consuming the rest of the
 # file, or every request, looking for an absent ']'.
 Display "malformed_out.tif" "file" "rgba"

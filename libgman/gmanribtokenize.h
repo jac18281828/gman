@@ -193,10 +193,4 @@ public:
   // Each token carries the line of its first character, counting every
   // newline in comments, strings and backslash continuations.
   const GMANToken getNext(std::streambuf& characters);
-
-  // The line of the next character getNext reads, for a caller that suspends
-  // these characters to read others and resumes them later.
-  int getLine() const { return line; }
-
-  void resumeAtLine(int resumedLine) { line = resumedLine; }
 };

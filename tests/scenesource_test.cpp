@@ -24,9 +24,11 @@
  * 0, prints nothing and writes the pictures the short scene writes from a plain
  * file. A damaged gzip stops at the read error after the requests before the
  * damage have run. A directory, named on the command line or to ReadArchive,
- * stops at an error rather than reading as an empty scene.
+ * stops at an error rather than reading as an empty scene. A scene that a 64 KB
+ * block ends inside a token of draws as it does uncut.
  */
 
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdio>
@@ -62,6 +64,15 @@ constexpr auto kTimeoutSeconds = 20;
 constexpr auto kMovePairs = 32768;
 constexpr auto kFirstPicture = "first.tif";
 constexpr auto kSecondPicture = "second.tif";
+// The bytes gman reads from a scene source at a time.
+constexpr auto kBlockBytes = std::size_t{1} << 16;
+// Each is text that cutScene holds once, '|' marking where a block is to end:
+// in a word, in a string's escape, between two halves that are each a number,
+// in a comment before what would be a request, and either side of a '['.
+constexpr auto kCuts = std::array{
+    R"(Trans|late 0 0 5.25)",       R"("fi\1|54e")",  R"(5.|25)",
+    R"(# aside: |Translate 1 0 0)", R"("fov" [|40])", R"("fov" |[40])",
+};
 
 std::string scene(std::string_view picture, std::string_view placement) {
   return std::format(R"(Display "{}" "file" "rgb"
@@ -86,6 +97,21 @@ std::string longScene() {
     text += "Translate 0.25 0 0\nTranslate -.25 0 0\n";
   }
   return text + scene(kSecondPicture, "");
+}
+
+std::string cutScene() {
+  return std::format(R"(Display "{}" "fi\154e" "rgb"
+Format 64 48 1
+Projection "perspective" "fov" [40]
+Translate 0 0 5.25
+# aside: Translate 1 0 0
+WorldBegin
+LightSource "ambientlight" 1 "intensity" [1]
+Surface "matte"
+Sphere 1 -1 1 360
+WorldEnd
+)",
+                     kFirstPicture);
 }
 
 std::string slurp(std::string const& path) {
@@ -274,6 +300,46 @@ void checkStandardInput(std::string const& gman, std::string const& reference) {
 
 #endif
 
+// Draws scene with spaces ahead of it, so that the first block ends where cut
+// marks it, from each kind of source.
+void checkBlockCut(std::string const& gman, std::string const& scene, std::string_view cut,
+                   std::string const& reference) {
+  auto const what = std::format("a block ending at {}", cut);
+  auto const bar = cut.find('|');
+  auto const before = std::string(cut.substr(0, bar));
+  auto const after = std::string(cut.substr(bar + 1));
+  auto const at = scene.find(before + after);
+  auto const once = at != std::string::npos && scene.rfind(before + after) == at;
+  check(once, what + ": the scene holds it once");
+  if (!once) {
+    return;
+  }
+  auto const padded = std::string(kBlockBytes - at - before.size(), ' ') + scene;
+  check(padded.substr(0, kBlockBytes).ends_with(before) && padded.substr(kBlockBytes).starts_with(after),
+        what + ": the block ends there");
+
+  writeFile("cut.rib", padded);
+  checkDraws(run(gman, {"cut.rib"}), what + ", a file,", reference, Pictures::first);
+  writeGzip("cut.rib.gz", padded);
+  checkDraws(run(gman, {"cut.rib.gz"}), what + ", gzip'd,", reference, Pictures::first);
+#ifndef _WIN32
+  checkNamedPipe(gman, padded, what + ", a named pipe,", reference, Pictures::first);
+#endif
+}
+
+void checkBlockCuts(std::string const& gman) {
+  auto const scene = cutScene();
+  writeFile("uncut.rib", scene);
+  auto const uncut = run(gman, {"uncut.rib"});
+  auto const reference = slurp(kFirstPicture);
+  check(!reference.empty(), "the uncut scene draws a picture");
+  checkDraws(uncut, "the uncut scene", reference, Pictures::first);
+
+  for (auto const* const cut : kCuts) {
+    checkBlockCut(gman, scene, cut, reference);
+  }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -298,6 +364,7 @@ int main(int argc, char* argv[]) {
 
   checkDamagedGzips(gman, reference, shortGzip, longGzip);
   checkDirectories(gman);
+  checkBlockCuts(gman);
 
 #ifndef _WIN32
   checkNamedPipe(gman, shortScene(), "a named pipe, short,", reference, Pictures::first);

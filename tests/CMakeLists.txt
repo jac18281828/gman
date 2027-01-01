@@ -1125,7 +1125,7 @@ set_tests_properties(paramclamp PROPERTIES
   LABELS integration)
 
 # A RIB integer literal beyond RtInt's range raises RIE_RANGE in the
-# tokenizer; nextInt and toRtIntVector use the value as is. See
+# tokenizer; nextInt and Reader::integers use the value as is. See
 # tests/ribintegerbounds_test.cpp.
 add_executable(gman_ribintegerbounds ribintegerbounds_test.cpp)
 target_link_libraries(gman_ribintegerbounds PRIVATE gman)
@@ -6583,6 +6583,14 @@ target_link_libraries(gman_ribtokenizerline PRIVATE gman gman_internal_headers)
 
 add_test(NAME ribtokenizerline COMMAND gman_ribtokenizerline)
 set_tests_properties(ribtokenizerline PROPERTIES LABELS unit)
+
+# gman::rib::Reader gives the same tokens and values of a RIB text however the
+# text is cut into blocks. See tests/ribreader_test.cpp.
+add_executable(gman_ribreader ribreader_test.cpp)
+target_link_libraries(gman_ribreader PRIVATE gman gman_internal_headers)
+
+add_test(NAME ribreader COMMAND gman_ribreader)
+set_tests_properties(ribreader PROPERTIES LABELS unit)
 
 # Every error reported while gman parses a RIB names its file and line. See
 # tests/riberrorlocation_test.cpp.
