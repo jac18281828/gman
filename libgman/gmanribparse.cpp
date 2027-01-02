@@ -67,6 +67,9 @@ namespace {
 constexpr std::size_t kRgbComponents = 3;
 constexpr auto kRibBufferBytes = std::size_t{1} << 16;
 constexpr auto kTrimCurveArrays = 9;
+// A RIB that reads itself, directly or through a chain of archives, is a
+// hang without a depth cap.
+constexpr auto kMaxArchiveDepth = std::size_t{64};
 
 namespace fs = std::filesystem;
 
@@ -322,14 +325,6 @@ private:
 };
 
 } // namespace
-
-/*
- * Global static data
- *
- */
-// A RIB that reads itself, directly or through a chain of archives, is a
-// hang without a depth cap.
-const int GMANRIBParse::kMaxArchiveDepth = 64;
 
 /*
  * RenderMan API gmanribparse
@@ -1242,7 +1237,7 @@ void GMANRIBParse::parseReadArchive() {
 
   const auto canonicalPath = canonicalOrSelf(resolved);
 
-  if (static_cast<int>(openArchives.size()) >= kMaxArchiveDepth) {
+  if (openArchives.size() >= kMaxArchiveDepth) {
     auto error = GMANError(RIE_LIMIT, RIE_ERROR,
                            "GMANRIBParse: ReadArchive nesting too deep "
                            "(possible cycle)");

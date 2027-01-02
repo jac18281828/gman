@@ -57,14 +57,6 @@ public: // types
     void (GMANRIBParse::*parse)();
   };
 
-  /*
-   * Global static data
-   */
-
-  /* A RIB that includes itself, directly or through a chain of archives,
-   * is a hang rather than a parse error without a depth cap. */
-  static const int kMaxArchiveDepth;
-
 private:
   GMANRenderMan& renderMan;
 
