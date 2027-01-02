@@ -14,6 +14,7 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - Keep diffs focused. A behavior change gets its own commit.
 - Write small, single-purpose functions with early returns.
 - Declare locals with `auto`.
+- clang-format settles layout, with opening braces at the end of the line.
 - Prefer RAII and the rule of zero. An owner allocates and frees; no naked `new`
   or `delete`.
 - Name constants, and take mathematical ones from `<numbers>`.
@@ -38,6 +39,8 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - A class at global scope carries the `GMAN` prefix; a name in a namespace sheds
   it.
 - Lower-case filenames; `methodName`, `SymbolName`.
+- Name a constant at file, namespace or class scope `kConstantName`, and a local
+  constant as any other local.
 
 ## Abstraction
 - Abstract to remove duplication or enforce an invariant.
