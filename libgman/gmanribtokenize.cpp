@@ -26,8 +26,8 @@
 #include <cctype>
 #include <charconv>
 #include <cstdlib>
-#include <istream>
 #include <limits>
+#include <streambuf>
 #include <string>
 #include <system_error>
 #include <type_traits>
@@ -48,53 +48,55 @@ GMANRIBTokenize::GMANRIBTokenize() = default;
 // default destructor
 GMANRIBTokenize::~GMANRIBTokenize() = default;
 
-const GMANToken GMANRIBTokenize::getNext(std::istream& ribFile) {
-  consumeWhitespace(ribFile);
+const GMANToken GMANRIBTokenize::getNext(std::streambuf& characters) {
+  consumeWhitespace(characters);
 
   const auto startLine = line;
-  auto token = readToken(ribFile);
+  auto token = readToken(characters);
   token.setLine(startLine);
   return token;
 }
 
-bool GMANRIBTokenize::readChar(std::istream& ribFile, char& c) {
-  if (!ribFile.get(c)) {
+bool GMANRIBTokenize::peekChar(std::streambuf& characters, char& c) {
+  using Traits = std::streambuf::traits_type;
+  const auto next = characters.sgetc();
+  if (Traits::eq_int_type(next, Traits::eof())) {
     return false;
   }
+  c = Traits::to_char_type(next);
+  return true;
+}
+
+bool GMANRIBTokenize::readChar(std::streambuf& characters, char& c) {
+  if (!peekChar(characters, c)) {
+    return false;
+  }
+  characters.sbumpc();
   if (c == '\n') {
     ++line;
   }
   return true;
 }
 
-void GMANRIBTokenize::unreadChar(std::istream& ribFile, char c) {
-  ribFile.putback(c);
-  if (c == '\n') {
-    --line;
-  }
-}
-
-const GMANToken GMANRIBTokenize::readToken(std::istream& ribFile) {
+const GMANToken GMANRIBTokenize::readToken(std::streambuf& characters) {
   char c;
 
-  if (ribFile.eof()) {
+  if (!peekChar(characters, c)) {
     return GMANToken(GMANToken::END_OF_FILE);
   }
 
-  c = ribFile.peek();
-
   if (c == '[') {
-    ribFile.get(c);
+    characters.sbumpc();
     return GMANToken(GMANToken::LEFT_BRACKET);
   } else if (c == ']') {
-    ribFile.get(c);
+    characters.sbumpc();
     return GMANToken(GMANToken::RIGHT_BRACKET);
   } else if (isNumToken(c)) {
-    return parseNum(ribFile);
+    return parseNum(characters);
   } else if (isKeyToken(c)) {
-    return parseKeyword(ribFile);
+    return parseKeyword(characters);
   } else if (isStrToken(c)) {
-    return parseString(ribFile);
+    return parseString(characters);
   } else {
     debug("Found character: '{}'", c);
     auto error = GMANError(RIE_BADFILE, RIE_WARNING, "Unknown character in ribfile");
@@ -105,36 +107,25 @@ const GMANToken GMANRIBTokenize::readToken(std::istream& ribFile) {
   return GMANToken(GMANToken::UNKNOWN);
 }
 
-const GMANToken GMANRIBTokenize::parseKeyword(std::istream& ribFile) {
+const GMANToken GMANRIBTokenize::parseKeyword(std::streambuf& characters) {
   char c;
 
   buffer = "";
-  // Loop on get()'s own success, not a prior eof() check: reading the
-  // stream's last character does not set eofbit, only the *next* attempt
-  // does, and that attempt leaves c untouched on failure. Checking eof()
-  // before the read let a failed get() re-test the previous iteration's
-  // already-consumed character, duplicating the final character of any
-  // token that runs to end of input with no trailing delimiter.
-  while (readChar(ribFile, c)) {
-    if (!isKeyToken(c)) {
-      unreadChar(ribFile, c);
-      break;
-    }
+  while (peekChar(characters, c) && isKeyToken(c)) {
+    characters.sbumpc();
     buffer += c;
   }
 
   return GMANToken(GMANToken::WORD, buffer);
 };
 
-const GMANToken GMANRIBTokenize::parseString(std::istream& ribFile) {
+const GMANToken GMANRIBTokenize::parseString(std::streambuf& characters) {
   char c;
 
   buffer = "";
-  ribFile.get(c); // strip opening quote
+  characters.sbumpc(); // strip opening quote
 
-  // See parseKeyword: loop on get()'s success, not a prior eof() check, so
-  // an unterminated string at end of input can't replay its last character.
-  while (readChar(ribFile, c)) {
+  while (readChar(characters, c)) {
     if (c == '\"') {
       break;
     }
@@ -142,7 +133,7 @@ const GMANToken GMANRIBTokenize::parseString(std::istream& ribFile) {
       // A backslash with nothing after it is an unterminated escape, not a
       // literal character: stop exactly as an unterminated string does,
       // rather than read past the end looking for one.
-      if (!decodeEscape(ribFile)) {
+      if (!decodeEscape(characters)) {
         break;
       }
       continue;
@@ -153,10 +144,10 @@ const GMANToken GMANRIBTokenize::parseString(std::istream& ribFile) {
   return GMANToken(buffer);
 };
 
-bool GMANRIBTokenize::decodeEscape(std::istream& ribFile) {
+bool GMANRIBTokenize::decodeEscape(std::streambuf& characters) {
   char c;
 
-  if (!readChar(ribFile, c)) {
+  if (!readChar(characters, c)) {
     return false;
   }
 
@@ -201,13 +192,10 @@ bool GMANRIBTokenize::decodeEscape(std::istream& ribFile) {
     auto value = c - '0';
     for (auto digits = 1; digits < 3; ++digits) {
       char next;
-      if (!readChar(ribFile, next)) {
+      if (!peekChar(characters, next) || next < '0' || next > '7') {
         break;
       }
-      if (next < '0' || next > '7') {
-        unreadChar(ribFile, next);
-        break;
-      }
+      characters.sbumpc();
       value = value * 8 + (next - '0');
     }
     buffer += static_cast<char>(static_cast<unsigned char>(value));
@@ -258,17 +246,12 @@ IntegerLiteral parseInteger(std::string const& text, int& value) {
 
 } // namespace
 
-const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
+const GMANToken GMANRIBTokenize::parseNum(std::streambuf& characters) {
   char c;
 
   buffer = "";
-  // See parseKeyword: loop on get()'s success, not a prior eof() check, so
-  // a number that runs to end of input can't replay its last digit.
-  while (readChar(ribFile, c)) {
-    if (!isNumToken(c)) {
-      unreadChar(ribFile, c);
-      break;
-    }
+  while (peekChar(characters, c) && isNumToken(c)) {
+    characters.sbumpc();
     buffer += c;
   }
 
@@ -297,19 +280,18 @@ const GMANToken GMANRIBTokenize::parseNum(std::istream& ribFile) {
   return GMANToken(floatValue);
 };
 
-void GMANRIBTokenize::consumeWhitespace(std::istream& ribFile) {
+void GMANRIBTokenize::consumeWhitespace(std::streambuf& characters) {
   char c;
 
-  while (readChar(ribFile, c)) {
-    // A byte read off the stream may be negative on a signed-char
+  while (peekChar(characters, c)) {
+    // A byte read off the buffer may be negative on a signed-char
     // platform; std::isspace takes an unsigned char or EOF, nothing else.
     if (std::isspace(static_cast<unsigned char>(c))) {
-      continue;
+      readChar(characters, c);
     } else if (c == '#') {
-      while (readChar(ribFile, c) && c != '\n') {
+      while (readChar(characters, c) && c != '\n') {
       }
     } else {
-      unreadChar(ribFile, c);
       break;
     }
   }

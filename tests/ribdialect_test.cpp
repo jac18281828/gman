@@ -126,10 +126,8 @@ int main(int argc, char* argv[]) {
   }
 
   // A token that runs to end of input with no trailing delimiter must
-  // not have its last character duplicated (see
-  // GMANRIBTokenize::parseKeyword's own comment). Reproduces three
-  // ways: a top-level file, a plain ReadArchive target, and a gzip'd
-  // one.
+  // not have its last character duplicated. Reproduces three ways: a
+  // top-level file, a plain ReadArchive target, and a gzip'd one.
   {
     const auto path = ribDir + "/nonewline/top.rib";
     std::remove("nonewline_top.tif");
@@ -209,7 +207,7 @@ int main(int argc, char* argv[]) {
   // allocated on this path. gman's static-local renderMan (gman.cpp) keeps
   // it reachable, and LeakSanitizer ignores memory reachable from static
   // storage, so the check below gates the rest of the error path:
-  // toStringVector throws at the non-string element and the std::strings
+  // the reader refuses the non-string element and the std::strings
   // it has copied free as the stack unwinds, so LeakSanitizer reports only
   // what another part of the unwind strands.
   {
@@ -221,7 +219,7 @@ int main(int argc, char* argv[]) {
   }
 
   // Same fault class again: PointsPolygons's nverts array has a string
-  // after a valid integer, so TokenVector::toRtIntVector() throws while
+  // after a valid integer, so Reader::integers() throws while
   // still building nverts itself. The partly filled vector owns its buffer,
   // so unwinding frees it before anything else has taken ownership.
   {

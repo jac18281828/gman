@@ -22,7 +22,7 @@
  * A RIB integer literal is bounded once, in GMANRIBTokenize::parseNum,
  * which parses it straight into RtInt. A literal that overflows `long`
  * itself and one that merely exceeds RtInt both raise RIE_RANGE there.
- * GMANRIBParse::nextInt and GMANRIBParse::TokenVector::toRtIntVector use
+ * gman::rib::Reader::integer and gman::rib::Reader::integers use
  * the token's value as is. gman::InlineParse::parseSize bounds a Declare
  * array size the same way, on a separate path.
  *

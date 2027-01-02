@@ -32,8 +32,6 @@
                       * transitively the way libc++ does */
 #include <filesystem>
 #include <format>
-#include <ios>
-#include <istream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -45,6 +43,7 @@
 #include <system_error>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <zlib.h>
@@ -56,6 +55,7 @@
 #include "gmanlog.h"
 #include "gmanrenderman.h"
 #include "gmanribparse.h"
+#include "gmanribread.h"
 #include "gmanribtokenize.h"
 #include "ri.h"
 // the concrete renderer: dispatchWithCounts (below) dynamic_casts to it to
@@ -64,8 +64,12 @@
 
 namespace {
 
-constexpr std::size_t RgbComponents = 3;
-constexpr auto RibBufferBytes = std::size_t{1} << 16;
+constexpr std::size_t kRgbComponents = 3;
+constexpr auto kRibBufferBytes = std::size_t{1} << 16;
+constexpr auto kTrimCurveArrays = 9;
+// A RIB that reads itself, directly or through a chain of archives, is a
+// hang without a depth cap.
+constexpr auto kMaxArchiveDepth = std::size_t{64};
 
 namespace fs = std::filesystem;
 
@@ -151,20 +155,12 @@ template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, in
   }
 }
 
-void requireColorSampleCount(char const* request, std::size_t length, int count) {
-  if (length != static_cast<std::size_t>(count)) {
-    throw GMANError(
-        RIE_CONSISTENCY, RIE_ERROR,
-        std::format("{}: array length {} does not match the color sample count {}.", request, length, count).c_str());
-  }
-}
-
 void requireConsistentColorSamples(std::vector<RtFloat> const& nRGB, std::vector<RtFloat> const& RGBn) {
-  if (nRGB.size() != RGBn.size() || nRGB.size() % RgbComponents != 0) {
+  if (nRGB.size() != RGBn.size() || nRGB.size() % kRgbComponents != 0) {
     throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
                     std::format("ColorSamples: nRGB holds {} values and RGBn holds {}; both must hold the same "
                                 "multiple of {}",
-                                nRGB.size(), RGBn.size(), RgbComponents)
+                                nRGB.size(), RGBn.size(), kRgbComponents)
                         .c_str());
   }
 }
@@ -226,14 +222,6 @@ void requireTagArguments(std::size_t tagCount, std::vector<int> const& nargs, st
   requireAtLeast("floatargs", floats, tagArgumentsAsked(nargs, tagCount, 1));
 }
 
-// An error that belongs to the token that caused it rather than to the
-// request around it.
-GMANError errorAtToken(GMANToken const& token, int code, int severity, char const* message) {
-  auto error = GMANError(code, severity, message);
-  error.setLocation({std::string(), token.getLine()});
-  return error;
-}
-
 // Completes the location an error leaves the parser with: a token-level error
 // has its line and lacks its file; any other error has neither, and takes
 // the request's.
@@ -292,16 +280,19 @@ struct CloseGzip {
 // A failed read throws, so that it cannot pass for the end of the file.
 class RibBuffer : public std::streambuf {
 public:
-  explicit RibBuffer(std::string const& ribPath)
-      : path(ribPath), file(gzopen(ribPath.c_str(), "rb")), buffer(RibBufferBytes) {
+  explicit RibBuffer(std::string const& ribPath) : path(ribPath), file(gzopen(ribPath.c_str(), "rb")) {
     if (!file) {
       throw GMANError(RIE_NOFILE, RIE_ERROR, std::format("GMANRIBParse: cannot open \"{}\"", path).c_str());
     }
   }
 
+  // std::streambuf holds pointers into buffer, and a copy would keep them.
+  RibBuffer(RibBuffer const&) = delete;
+  RibBuffer& operator=(RibBuffer const&) = delete;
+
 protected:
-  // No room is kept for putback: the tokenizer puts back only the character it
-  // has just read, which is still in the buffer.
+  // No room is kept for putback: the tokenizer looks at a character before it
+  // takes it.
   int_type underflow() override {
     auto const count = gzread(file.get(), buffer.data(), static_cast<unsigned>(buffer.size()));
     if (count > 0) {
@@ -330,34 +321,10 @@ private:
 
   std::string path;
   std::unique_ptr<std::remove_pointer_t<gzFile>, CloseGzip> file;
-  std::vector<char> buffer;
-};
-
-// A stream over a RibBuffer of its own. Construction reads the first buffer,
-// so a path that opens and cannot be read, as a directory does, fails there. A
-// failed read leaves the stream as the GMANError that the buffer throws.
-class RibStream : public std::istream {
-public:
-  explicit RibStream(std::string const& path) : std::istream(nullptr), bytes(path) {
-    rdbuf(&bytes);
-    // badbit alone: eofbit and failbit mark the true end of the file.
-    exceptions(std::ios::badbit);
-    static_cast<void>(bytes.sgetc());
-  }
-
-private:
-  RibBuffer bytes;
+  std::array<char, kRibBufferBytes> buffer{};
 };
 
 } // namespace
-
-/*
- * Global static data
- *
- */
-// A RIB that reads itself, directly or through a chain of archives, is a
-// hang without a depth cap.
-const int GMANRIBParse::maxArchiveDepth = 64;
 
 /*
  * RenderMan API gmanribparse
@@ -366,7 +333,7 @@ const int GMANRIBParse::maxArchiveDepth = 64;
 
 // default constructor
 GMANRIBParse::GMANRIBParse(GMANRenderMan& renderman, char const* rib, RtToken name)
-    : renderMan(renderman), ribStream(openRibStream(rib)), ribPath(rib) {
+    : renderMan(renderman), reader(openRibBuffer(rib)), ribPath(rib) {
   includeDirs.push_back(dirName(std::string(rib)));
   openArchives.push_back(canonicalOrSelf(std::string(rib)));
 
@@ -544,7 +511,7 @@ void GMANRIBParse::parseStatements() {
   };
 
   while (true) {
-    auto const& tok = nextToken();
+    auto const& tok = reader.next();
 
     if (tok.getType() == GMANToken::END_OF_FILE) {
       break;
@@ -579,7 +546,7 @@ void GMANRIBParse::parseStatements() {
     }
     default:
       debug("Unknown token type: {}", static_cast<int>(tok.getType()));
-      auto error = errorAtToken(tok, RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
+      auto error = gman::rib::errorAtLine(tok.getLine(), RIE_BADFILE, RIE_WARNING, "Unknown token in ribfile");
       throw(error);
       break;
     }
@@ -592,44 +559,11 @@ void GMANRIBParse::parseStatements() {
   }
 }
 
-RtFloat GMANRIBParse::nextFloat() {
-  auto const& tok = nextToken();
+RtFloat GMANRIBParse::nextFloat() { return reader.real(); }
 
-  RtFloat real;
+int GMANRIBParse::nextInt() { return reader.integer(); }
 
-  if (tok.getType() == GMANToken::REAL) {
-    real = tok.getReal();
-  } else if (tok.getType() == GMANToken::LONGINT) {
-    real = (RtFloat)tok.getInt();
-  } else {
-    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting float token");
-    throw(error);
-  }
-
-  return real;
-}
-
-int GMANRIBParse::nextInt() {
-  auto const& tok = nextToken();
-
-  if (tok.getType() != GMANToken::LONGINT) {
-    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting int token");
-    throw(error);
-  }
-
-  return tok.getInt();
-}
-
-std::string GMANRIBParse::copyStringToken() {
-  auto const& tok = nextToken();
-
-  if (tok.getType() != GMANToken::STRING) {
-    auto error = errorAtToken(tok, RIE_BADFILE, RIE_ERROR, "Expecting string token");
-    throw(error);
-  }
-
-  return tok.getString();
-}
+std::string GMANRIBParse::copyStringToken() { return reader.string(); }
 
 void GMANRIBParse::parseVersion() { nextFloat(); }
 
@@ -783,15 +717,15 @@ void GMANRIBParse::parseHider() {
 }
 
 void GMANRIBParse::parseColorSamples() {
-  auto nRGB = parseArray().toRtFloatVector();
-  auto RGBn = parseArray().toRtFloatVector();
+  auto nRGB = reader.reals();
+  auto RGBn = reader.reals();
 
   requireConsistentColorSamples(nRGB, RGBn);
   requireOneColorSample(nRGB);
   requireFiniteColorSamples(nRGB, "nRGB");
   requireFiniteColorSamples(RGBn, "RGBn");
 
-  renderMan.RiColorSamples(static_cast<int>(nRGB.size() / RgbComponents), nRGB.data(), RGBn.data());
+  renderMan.RiColorSamples(static_cast<int>(nRGB.size() / kRgbComponents), nRGB.data(), RGBn.data());
 }
 
 void GMANRIBParse::parseCropWindow() {
@@ -840,37 +774,13 @@ void GMANRIBParse::parseAttribute() {
 }
 
 void GMANRIBParse::parseColor() {
-  const auto number = renderMan.colorSampleCount();
-
-  auto color = std::vector<RtFloat>(number);
-  auto const& lookAhead = peekToken();
-  if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-    auto tokenVector = parseArray();
-    requireColorSampleCount("Color", tokenVector.size(), number);
-    color = tokenVector.toRtFloatVector();
-  } else {
-    for (auto i = 0; i < number; i++) {
-      color[i] = nextFloat();
-    }
-  }
+  auto color = reader.color("Color", renderMan.colorSampleCount());
 
   renderMan.RiColor(color.data());
 }
 
 void GMANRIBParse::parseOpacity() {
-  const auto number = renderMan.colorSampleCount();
-
-  auto color = std::vector<RtFloat>(number);
-  auto const& lookAhead = peekToken();
-  if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-    auto tokenVector = parseArray();
-    requireColorSampleCount("Opacity", tokenVector.size(), number);
-    color = tokenVector.toRtFloatVector();
-  } else {
-    for (auto i = 0; i < number; i++) {
-      color[i] = nextFloat();
-    }
-  }
+  auto color = reader.color("Opacity", renderMan.colorSampleCount());
 
   renderMan.RiOpacity(color.data());
 }
@@ -919,39 +829,15 @@ void GMANRIBParse::parseCoordSysTransform() {
 void GMANRIBParse::parseIdentity() { renderMan.RiIdentity(); }
 
 void GMANRIBParse::parseTransform() {
-  auto tokenVector = parseArray();
-  if (tokenVector.size() != 16) {
-    auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: Transform matrix must have 16 elements");
-    throw error;
-  }
-  auto values = tokenVector.toRtFloatVector();
+  auto transform = reader.matrix("Transform");
 
-  RtMatrix transform;
-  for (auto i = 0; i < 4; i++) {
-    for (auto j = 0; j < 4; j++) {
-      transform[i][j] = values[i * 4 + j];
-    }
-  }
-
-  renderMan.RiTransform(transform);
+  renderMan.RiTransform(transform.rows);
 }
 
 void GMANRIBParse::parseConcatTransform() {
-  auto tokenVector = parseArray();
-  if (tokenVector.size() != 16) {
-    auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: ConcatTransform matrix must have 16 elements");
-    throw error;
-  }
-  auto values = tokenVector.toRtFloatVector();
+  auto transform = reader.matrix("ConcatTransform");
 
-  RtMatrix transform;
-  for (auto i = 0; i < 4; i++) {
-    for (auto j = 0; j < 4; j++) {
-      transform[i][j] = values[i * 4 + j];
-    }
-  }
-
-  renderMan.RiConcatTransform(transform);
+  renderMan.RiConcatTransform(transform.rows);
 }
 
 void GMANRIBParse::parseTranslate() {
@@ -1113,12 +999,11 @@ void GMANRIBParse::parsePolygon() {
 
 void GMANRIBParse::parseGeneralPolygon() {
 
-  auto nvertsVector = parseArray();
-  auto nverts = nvertsVector.toRtIntVector();
+  auto nverts = reader.integers();
 
   auto [n, tokens, parms, counts] = parseParameterList("GeneralPolygon");
 
-  auto nloops = (int)nvertsVector.size();
+  auto nloops = (int)nverts.size();
 
   dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
     target.RiGeneralPolygonV(nloops, nverts.data(), n, tokens, parms, supplied...);
@@ -1155,15 +1040,12 @@ void GMANRIBParse::parsePoints() {
 
 void GMANRIBParse::parsePointsPolygons() {
 
-  auto nvertsVector = parseArray();
-  auto nverts = nvertsVector.toRtIntVector();
-
-  auto vertsVector = parseArray();
-  auto verts = vertsVector.toRtIntVector();
+  auto nverts = reader.integers();
+  auto verts = reader.integers();
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsPolygons");
 
-  auto npolys = (int)nvertsVector.size();
+  auto npolys = (int)nverts.size();
 
   // The RI signature carries no array length, so a RIB file -- not a
   // trusted caller -- gets its own structural check here: a verts array
@@ -1174,10 +1056,10 @@ void GMANRIBParse::parsePointsPolygons() {
   for (auto i = 0; i < npolys; i++) {
     expectedVerts += nverts[i];
   }
-  if ((long long)vertsVector.size() != expectedVerts) {
+  if ((long long)verts.size() != expectedVerts) {
     throw GMANError(
         RIE_CONSISTENCY, RIE_ERROR,
-        std::format("PointsPolygons: verts length {} does not match nverts sum {}.", vertsVector.size(), expectedVerts)
+        std::format("PointsPolygons: verts length {} does not match nverts sum {}.", verts.size(), expectedVerts)
             .c_str());
   }
 
@@ -1188,18 +1070,13 @@ void GMANRIBParse::parsePointsPolygons() {
 
 void GMANRIBParse::parsePointsGeneralPolygons() {
 
-  auto nloopsVector = parseArray();
-  auto nloops = nloopsVector.toRtIntVector();
-
-  auto nvertsVector = parseArray();
-  auto nverts = nvertsVector.toRtIntVector();
-
-  auto vertsVector = parseArray();
-  auto verts = vertsVector.toRtIntVector();
+  auto nloops = reader.integers();
+  auto nverts = reader.integers();
+  auto verts = reader.integers();
 
   auto [n, tokens, parms, counts] = parseParameterList("PointsGeneralPolygons");
 
-  auto npolys = (int)nloopsVector.size();
+  auto npolys = (int)nloops.size();
 
   // nverts' own required length is nloops' sum, and verts' own required
   // length is nverts' sum -- two structural checks this request carries
@@ -1208,22 +1085,22 @@ void GMANRIBParse::parsePointsGeneralPolygons() {
   for (auto i = 0; i < npolys; i++) {
     expectedNverts += nloops[i];
   }
-  if ((long long)nvertsVector.size() != expectedNverts) {
+  if ((long long)nverts.size() != expectedNverts) {
     throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
-                    std::format("PointsGeneralPolygons: nverts length {} does not match nloops sum {}.",
-                                nvertsVector.size(), expectedNverts)
+                    std::format("PointsGeneralPolygons: nverts length {} does not match nloops sum {}.", nverts.size(),
+                                expectedNverts)
                         .c_str());
   }
 
   auto expectedVerts = 0LL;
-  for (auto i = std::size_t{0}; i < nvertsVector.size(); i++) {
+  for (auto i = std::size_t{0}; i < nverts.size(); i++) {
     expectedVerts += nverts[i];
   }
-  if ((long long)vertsVector.size() != expectedVerts) {
-    throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
-                    std::format("PointsGeneralPolygons: verts length {} does not match nverts sum {}.",
-                                vertsVector.size(), expectedVerts)
-                        .c_str());
+  if ((long long)verts.size() != expectedVerts) {
+    throw GMANError(
+        RIE_CONSISTENCY, RIE_ERROR,
+        std::format("PointsGeneralPolygons: verts length {} does not match nverts sum {}.", verts.size(), expectedVerts)
+            .c_str());
   }
 
   dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
@@ -1234,12 +1111,12 @@ void GMANRIBParse::parsePointsGeneralPolygons() {
 void GMANRIBParse::parseSubdivisionMesh() {
   // SubdivisionMesh scheme nvertices[] vertices[] tags[] nargs[] intargs[] floatargs[] paramlist
   const auto scheme = copyStringToken();
-  auto nvertices = parseArray().toRtIntVector();
-  auto vertices = parseArray().toRtIntVector();
-  auto tags = parseArray().toStringVector();
-  auto nargs = parseArray().toRtIntVector();
-  auto intargs = parseArray().toRtIntVector();
-  auto floatargs = parseArray().toRtFloatVector();
+  auto nvertices = reader.integers();
+  auto vertices = reader.integers();
+  auto tags = reader.strings();
+  auto nargs = reader.integers();
+  auto intargs = reader.integers();
+  auto floatargs = reader.reals();
 
   auto [n, tokens, parms, counts] = parseParameterList("SubdivisionMesh");
 
@@ -1274,14 +1151,12 @@ void GMANRIBParse::parseNuPatch() {
 
   auto nu = nextInt();
   auto uorder = nextInt();
-  auto uknotVector = parseArray();
-  auto uknot = uknotVector.toRtFloatVector();
+  auto uknot = reader.reals();
   auto umin = nextFloat();
   auto umax = nextFloat();
   auto nv = nextInt();
   auto vorder = nextInt();
-  auto vknotVector = parseArray();
-  auto vknot = vknotVector.toRtFloatVector();
+  auto vknot = reader.reals();
   auto vmin = nextFloat();
   auto vmax = nextFloat();
 
@@ -1291,17 +1166,17 @@ void GMANRIBParse::parseNuPatch() {
   // trusted caller, so a uknot/vknot whose actual length disagrees with
   // the nu+uorder/nv+vorder the request itself declares gets its own
   // check here -- RiNuPatchV has no way to know that length either.
-  if ((long long)uknotVector.size() != (long long)nu + uorder) {
-    throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
-                    std::format("NuPatch: uknot length {} does not match nu + uorder = {}.", uknotVector.size(),
-                                (long long)nu + uorder)
-                        .c_str());
+  if ((long long)uknot.size() != (long long)nu + uorder) {
+    throw GMANError(
+        RIE_CONSISTENCY, RIE_ERROR,
+        std::format("NuPatch: uknot length {} does not match nu + uorder = {}.", uknot.size(), (long long)nu + uorder)
+            .c_str());
   }
-  if ((long long)vknotVector.size() != (long long)nv + vorder) {
-    throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
-                    std::format("NuPatch: vknot length {} does not match nv + vorder = {}.", vknotVector.size(),
-                                (long long)nv + vorder)
-                        .c_str());
+  if ((long long)vknot.size() != (long long)nv + vorder) {
+    throw GMANError(
+        RIE_CONSISTENCY, RIE_ERROR,
+        std::format("NuPatch: vknot length {} does not match nv + vorder = {}.", vknot.size(), (long long)nv + vorder)
+            .c_str());
   }
 
   dispatchWithCounts(renderMan, counts, [&](auto& target, auto&&... supplied) {
@@ -1362,7 +1237,7 @@ void GMANRIBParse::parseReadArchive() {
 
   const auto canonicalPath = canonicalOrSelf(resolved);
 
-  if (static_cast<int>(openArchives.size()) >= maxArchiveDepth) {
+  if (openArchives.size() >= kMaxArchiveDepth) {
     auto error = GMANError(RIE_LIMIT, RIE_ERROR,
                            "GMANRIBParse: ReadArchive nesting too deep "
                            "(possible cycle)");
@@ -1376,15 +1251,9 @@ void GMANRIBParse::parseReadArchive() {
     }
   }
 
-  auto savedStream = std::move(ribStream);
-  const auto savedLookAhead = lookAheadToken;
-  const auto savedLine = tokenizer.getLine();
-  lookAheadToken = GMANToken();
-
-  ribStream = openRibStream(resolved);
+  auto outer = std::exchange(reader, gman::rib::Reader(openRibBuffer(resolved)));
   openArchives.push_back(canonicalPath);
   includeDirs.push_back(dirName(canonicalPath));
-  tokenizer.resumeAtLine(1);
 
   try {
     auto const scope = gman::LocationScope(gman::SourceLocation{resolved, 0});
@@ -1392,26 +1261,19 @@ void GMANRIBParse::parseReadArchive() {
   } catch (GMANError&) {
     includeDirs.pop_back();
     openArchives.pop_back();
-    ribStream = std::move(savedStream);
-    lookAheadToken = savedLookAhead;
-    tokenizer.resumeAtLine(savedLine);
+    reader = std::move(outer);
     throw;
   }
 
   includeDirs.pop_back();
   openArchives.pop_back();
-  ribStream = std::move(savedStream);
-  lookAheadToken = savedLookAhead;
-  tokenizer.resumeAtLine(savedLine);
+  reader = std::move(outer);
 }
 
 void GMANRIBParse::parseMotionBegin() {
-  auto tokenVector = parseArray();
+  auto times = reader.reals();
 
-  auto n = static_cast<int>(tokenVector.size());
-  auto times = tokenVector.toRtFloatVector();
-
-  renderMan.RiMotionBeginV(n, times.data());
+  renderMan.RiMotionBeginV(static_cast<int>(times.size()), times.data());
 }
 
 void GMANRIBParse::parseMotionEnd() { renderMan.RiMotionEnd(); }
@@ -1436,59 +1298,25 @@ void GMANRIBParse::parseObjectInstance() {
 }
 
 void GMANRIBParse::parseBasis() {
-
-  RtBasis ubasis;
-  RtBasis vbasis;
-
-  auto const& uLook = peekToken();
-  if (uLook.getType() == GMANToken::LEFT_BRACKET) {
-    auto tokenVector = parseArray();
-    if (tokenVector.size() != 16) {
-      auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
-      throw error;
-    }
-    auto values = tokenVector.toRtFloatVector();
-    for (auto i = 0; i < 4; i++) {
-      for (auto j = 0; j < 4; j++) {
-        ubasis[i][j] = values[i * 4 + j];
-      }
-    }
-  } else {
-    const auto uname = copyStringToken();
-    auto found = basisByName(uname, ubasis);
-    if (!found) {
-      auto msg = std::string("GMANRIBParse: unknown basis \"") + uname + "\"";
-      auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
-      throw error;
-    }
-  }
+  auto ubasis = parseBasisMatrix();
   auto ustep = nextInt();
-
-  auto const& vLook = peekToken();
-  if (vLook.getType() == GMANToken::LEFT_BRACKET) {
-    auto tokenVector = parseArray();
-    if (tokenVector.size() != 16) {
-      auto error = GMANError(RIE_CONSISTENCY, RIE_ERROR, "GMANRIBParse: inline basis matrix must have 16 elements");
-      throw error;
-    }
-    auto values = tokenVector.toRtFloatVector();
-    for (auto i = 0; i < 4; i++) {
-      for (auto j = 0; j < 4; j++) {
-        vbasis[i][j] = values[i * 4 + j];
-      }
-    }
-  } else {
-    const auto vname = copyStringToken();
-    auto found = basisByName(vname, vbasis);
-    if (!found) {
-      auto msg = std::string("GMANRIBParse: unknown basis \"") + vname + "\"";
-      auto error = GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
-      throw error;
-    }
-  }
+  auto vbasis = parseBasisMatrix();
   auto vstep = nextInt();
 
-  renderMan.RiBasis(ubasis, ustep, vbasis, vstep);
+  renderMan.RiBasis(ubasis.rows, ustep, vbasis.rows, vstep);
+}
+
+gman::rib::Matrix GMANRIBParse::parseBasisMatrix() {
+  if (reader.peek().getType() == GMANToken::LEFT_BRACKET) {
+    return reader.matrix("inline basis");
+  }
+  const auto name = copyStringToken();
+  auto basis = gman::rib::Matrix();
+  if (!basisByName(name, basis.rows)) {
+    auto msg = std::string("GMANRIBParse: unknown basis \"") + name + "\"";
+    throw GMANError(RIE_BADTOKEN, RIE_ERROR, msg.c_str());
+  }
+  return basis;
 }
 
 void GMANRIBParse::parseAtmosphere() {
@@ -1536,7 +1364,7 @@ void GMANRIBParse::parseIlluminate() {
 void GMANRIBParse::parseCurves() {
   // Curves type ncurves[] wrap paramlist
   (void)copyStringToken(); // type
-  auto ncurves = parseArray();
+  reader.skipArray();      // ncurves
   (void)copyStringToken(); // wrap
 
   parseParameterList("Curves");
@@ -1544,10 +1372,10 @@ void GMANRIBParse::parseCurves() {
 
 void GMANRIBParse::parseBlobby() {
   // Blobby nleaf code[] float[] str[] paramlist
-  nextInt(); // nleaf
-  auto code = parseArray();
-  auto floats = parseArray();
-  auto strs = parseArray();
+  nextInt();          // nleaf
+  reader.skipArray(); // code
+  reader.skipArray(); // float
+  reader.skipArray(); // str
 
   parseParameterList("Blobby");
 }
@@ -1555,8 +1383,8 @@ void GMANRIBParse::parseBlobby() {
 void GMANRIBParse::parseProcedural() {
   // Procedural procname procargs[] bound[6] -- no trailing paramlist
   (void)copyStringToken(); // procname
-  auto procargs = parseArray();
-  auto bound = parseArray();
+  reader.skipArray();      // procargs
+  reader.skipArray();      // bound
 }
 
 void GMANRIBParse::parseSolidBegin() {
@@ -1570,7 +1398,7 @@ void GMANRIBParse::parseSolidEnd() {
 
 void GMANRIBParse::parseDetail() {
   // Detail [bound(6 floats)]
-  auto bound = parseArray();
+  reader.skipArray();
 }
 
 void GMANRIBParse::parseDetailRange() {
@@ -1601,15 +1429,10 @@ void GMANRIBParse::parseMatte() {
 void GMANRIBParse::parseTrimCurve() {
   // TrimCurve nloops ncurves[] order[] knot[] min[] max[] n[] u[] v[] w[]
   nextInt(); // nloops
-  auto ncurves = parseArray();
-  auto order = parseArray();
-  auto knot = parseArray();
-  auto minv = parseArray();
-  auto maxv = parseArray();
-  auto npts = parseArray();
-  auto u = parseArray();
-  auto v = parseArray();
-  auto w = parseArray();
+  // ncurves, order, knot, min, max, n, u, v and w
+  for (auto array = 0; array < kTrimCurveArrays; ++array) {
+    reader.skipArray();
+  }
 }
 
 void GMANRIBParse::parseErrorHandler() {
@@ -1746,7 +1569,7 @@ void GMANRIBParse::parsePixelFilter() {
   renderMan.RiPixelFilter(filterfunc, xwidth, ywidth);
 }
 
-void GMANRIBParse::skipUnknownRequest(const std::string& name) {
+void GMANRIBParse::skipUnknownRequest(std::string name) {
   if (skippedRequests.insert(name).second) {
     warning("RIB: skipping unrecognized request \"{}\"", name.c_str());
   }
@@ -1756,8 +1579,7 @@ void GMANRIBParse::skipUnknownRequest(const std::string& name) {
   // lines does not fool this into stopping early.
   auto depth = 0;
   while (true) {
-    auto const& tok = peekToken();
-    auto type = tok.getType();
+    const auto type = reader.peek().getType();
 
     if (type == GMANToken::END_OF_FILE) {
       break;
@@ -1767,37 +1589,15 @@ void GMANRIBParse::skipUnknownRequest(const std::string& name) {
       break;
     }
 
-    const auto consumed = nextToken();
-    if (consumed.getType() == GMANToken::LEFT_BRACKET) {
+    reader.next();
+    if (type == GMANToken::LEFT_BRACKET) {
       ++depth;
-    } else if (consumed.getType() == GMANToken::RIGHT_BRACKET) {
+    } else if (type == GMANToken::RIGHT_BRACKET) {
       if (depth > 0) {
         --depth;
       }
     }
   }
-}
-
-GMANRIBParse::TokenVector GMANRIBParse::parseArray() {
-  auto tok = nextToken(); // '['
-  const auto openLine = tok.getLine();
-
-  auto tokens = TokenVector();
-
-  while (true) {
-    tok = nextToken();
-    if (tok.getType() == GMANToken::RIGHT_BRACKET) {
-      break;
-    }
-    if (tok.getType() == GMANToken::END_OF_FILE) {
-      auto error = GMANError(RIE_SYNTAX, RIE_ERROR, "GMANRIBParse: unterminated array (missing ']')");
-      error.setLocation({std::string(), openLine});
-      throw error;
-    }
-    tokens.insert(tokens.end(), tok);
-  }
-
-  return tokens;
 }
 
 GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string const& request) {
@@ -1811,108 +1611,59 @@ GMANRIBParse::ParsedParameterList GMANRIBParse::parseParameterList(std::string c
   typedef std::map<RtToken, ParamValue> ParamMap;
   auto paramMap = ParamMap();
 
-  // Stores values in pendingParamValues, through intStorage for RtInt (a
-  // parameter declared INTEGER must reach GMANParameterList's (int*) read
-  // as RtInt, not as RtFloat bits reinterpreted) or floatStorage for
-  // RtFloat, and returns the pointer RI calls read: moving a vector
-  // preserves its buffer, so the pointer stays valid once this struct is in
-  // the (possibly reallocated) pendingParamValues vector. String values go
-  // through pushStrings.
+  // Stores a value in pendingParamValues and returns the pointer RI calls
+  // read: moving a vector preserves its buffer, so the pointer stays valid once
+  // the struct is in the (possibly reallocated) pendingParamValues vector. A
+  // parameter declared INTEGER must reach GMANParameterList's (int*) read as
+  // RtInt, not as RtFloat bits reinterpreted.
   auto pushValue = [this](auto values) -> RtPointer {
     using T = typename decltype(values)::value_type;
-    const auto count = (unsigned int)values.size();
-    pendingParamValues.push_back({nullptr, count, {}, {}, {}, {}});
+    pendingParamValues.push_back({nullptr, static_cast<unsigned int>(values.size()), {}, {}, {}, {}});
     auto& pending = pendingParamValues.back();
-    auto& storage = [&]() -> auto& {
-      if constexpr (std::is_same_v<T, int>) {
-        return pending.intStorage;
-      } else {
-        return pending.floatStorage;
+    if constexpr (std::is_same_v<T, std::string>) {
+      pending.stringStorage = std::move(values);
+      for (auto const& text : pending.stringStorage) {
+        pending.tokenStorage.push_back(text.c_str());
       }
-    }();
-    storage = std::move(values);
-    pending.value = (RtPointer)storage.data();
+      pending.value = (RtPointer)pending.tokenStorage.data();
+    } else if constexpr (std::is_same_v<T, int>) {
+      pending.intStorage = std::move(values);
+      pending.value = (RtPointer)pending.intStorage.data();
+    } else {
+      pending.floatStorage = std::move(values);
+      pending.value = (RtPointer)pending.floatStorage.data();
+    }
     return pending.value;
   };
 
-  auto pushStrings = [this](std::vector<std::string> strings) -> RtPointer {
-    const auto count = (unsigned int)strings.size();
-    pendingParamValues.push_back({nullptr, count, {}, {}, std::move(strings), {}});
-    auto& pending = pendingParamValues.back();
-    for (auto const& text : pending.stringStorage) {
-      pending.tokenStorage.push_back(text.c_str());
-    }
-    pending.value = (RtPointer)pending.tokenStorage.data();
-    return pending.value;
-  };
-
-  while (true) {
-    auto const& tok = peekToken();
-    if (tok.getType() != GMANToken::STRING) {
-      break;
-    }
-
+  while (reader.peek().getType() == GMANToken::STRING) {
     // The map key must outlive this loop iteration -- it is read back out
     // once the whole parameter list has been collected -- so it is copied
     // onto the heap rather than kept as a pointer into a token that is
     // about to be destroyed. freePendingParams releases it once the
     // request that owns this parameter list has been dispatched.
-    auto keyToken = nextToken();
-    auto const& keyStr = keyToken.getString();
+    const auto keyStr = reader.next().getString();
     pendingParamKeys.push_back(duplicateCString(keyStr));
     auto* key = pendingParamKeys.back().get();
 
     // Both sides of the Ri*V boundary must agree on a parameter's type, and
     // the dictionary is the only place that type lives -- resolved once per
-    // parameter, ahead of the value, so the array, scalar-integer and
-    // scalar-real branches below cannot answer differently for the same
-    // key. An undeclared token -- getTokenId throws RIE_BADTOKEN -- falls
-    // back to the float path; GMANParameterList already treats an unknown
-    // token as "skip this parameter," so the request must not abort here.
+    // parameter, ahead of the value. An undeclared token -- getTokenId throws
+    // RIE_BADTOKEN -- falls back to the float path; GMANParameterList already
+    // treats an unknown token as "skip this parameter," so the request must
+    // not abort here.
     const auto declaration = declarationOf(renderMan.getDictionary(), keyStr);
     const auto isDeclaredInteger = declaration && declaration->type == GMANTokenEntry::INTEGER;
-    auto literal = LiteralKind::number;
 
-    auto const& lookAhead = peekToken();
-    if (lookAhead.getType() == GMANToken::LEFT_BRACKET) {
-      auto tokenVector = parseArray();
-      const auto isStringArray = !tokenVector.empty() && tokenVector[0].getType() == GMANToken::STRING;
-      const auto count = (unsigned int)tokenVector.size();
-      if (tokenVector.empty()) {
-        literal = LiteralKind::empty;
-      } else if (isStringArray) {
-        literal = LiteralKind::string;
-      }
-      if (isStringArray) {
-        auto value = pushStrings(tokenVector.toStringVector());
-        paramMap[key] = {value, count};
-      } else if (isDeclaredInteger) {
-        auto value = pushValue(tokenVector.toRtIntVector());
-        paramMap[key] = {value, count};
-      } else {
-        auto value = pushValue(tokenVector.toRtFloatVector());
-        paramMap[key] = {value, count};
-      }
-    } else if (lookAhead.getType() == GMANToken::LONGINT) {
-      auto token = nextToken();
-      auto value = isDeclaredInteger ? pushValue(std::vector<int>{token.getInt()})
-                                     : pushValue(std::vector<RtFloat>{(RtFloat)token.getInt()});
-      paramMap[key] = {value, 1};
-    } else if (lookAhead.getType() == GMANToken::REAL) {
-      auto token = nextToken();
-      if (isDeclaredInteger) {
-        throw(errorAtToken(token, RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
-      }
-      auto value = pushValue(std::vector<RtFloat>{token.getReal()});
-      paramMap[key] = {value, 1};
-    } else {
-      // paramMap reads this scalar string back once the whole parameter list
-      // has been collected, so pendingParamValues keeps it as parseArray's
-      // string arrays are kept.
+    auto values = reader.parameterValue(isDeclaredInteger);
+    const auto count = std::visit([](auto const& array) { return static_cast<unsigned int>(array.size()); }, values);
+    auto literal = LiteralKind::number;
+    if (count == 0) {
+      literal = LiteralKind::empty;
+    } else if (std::holds_alternative<std::vector<std::string>>(values)) {
       literal = LiteralKind::string;
-      auto value = pushStrings(std::vector<std::string>{copyStringToken()});
-      paramMap[key] = {value, 1};
     }
+    paramMap[key] = {std::visit([&](auto& array) { return pushValue(std::move(array)); }, values), count};
 
     if (!declaration) {
       continue;
@@ -1946,69 +1697,10 @@ void GMANRIBParse::freePendingParams() {
   pendingCountArrays.clear();
 }
 
-const GMANToken& GMANRIBParse::nextToken() {
-  if (lookAheadToken.getType() == GMANToken::UNKNOWN) {
-    currentToken = tokenizer.getNext(*ribStream);
-  } else {
-    currentToken = lookAheadToken;
-    lookAheadToken = GMANToken();
-  }
-
-  return currentToken;
-}
-
-const GMANToken& GMANRIBParse::peekToken() {
-  if (lookAheadToken.getType() == GMANToken::UNKNOWN) {
-    lookAheadToken = tokenizer.getNext(*ribStream);
-  }
-
-  return lookAheadToken;
-}
-
-std::unique_ptr<std::istream> GMANRIBParse::openRibStream(const std::string& path) {
-  return std::make_unique<RibStream>(path);
-}
-
-std::vector<std::string> GMANRIBParse::TokenVector::toStringVector() {
-  auto strings = std::vector<std::string>();
-  strings.reserve(size());
-  for (auto const& token : *this) {
-    if (token.getType() != GMANToken::STRING) {
-      throw(errorAtToken(token, RIE_SYNTAX, RIE_ERROR, "Non-string in array."));
-    }
-    strings.push_back(token.getString());
-  }
-  return strings;
-}
-
-std::vector<int> GMANRIBParse::TokenVector::toRtIntVector() {
-  auto array = std::vector<int>(size());
-
-  for (auto i = 0u; i < size(); i++) {
-    auto tok = (*this)[i];
-    if (tok.getType() == GMANToken::LONGINT) {
-      array[i] = tok.getInt();
-    } else {
-      throw(errorAtToken(tok, RIE_SYNTAX, RIE_ERROR, "Non-integer in array."));
-    }
-  }
-
-  return array;
-}
-
-std::vector<RtFloat> GMANRIBParse::TokenVector::toRtFloatVector() {
-  auto array = std::vector<RtFloat>(size());
-
-  for (auto i = 0u; i < size(); i++) {
-    auto tok = (*this)[i];
-    if (tok.getType() == GMANToken::LONGINT) {
-      array[i] = (RtFloat)tok.getInt();
-    } else if (tok.getType() == GMANToken::REAL) {
-      array[i] = tok.getReal();
-    } else {
-      throw(errorAtToken(tok, RIE_SYNTAX, RIE_ERROR, "Non-number in array."));
-    }
-  }
-
-  return array;
+std::unique_ptr<std::streambuf> GMANRIBParse::openRibBuffer(const std::string& path) {
+  auto bytes = std::make_unique<RibBuffer>(path);
+  // The first read happens here, so a path that opens and cannot be read, as a
+  // directory does, fails at the open.
+  static_cast<void>(bytes->sgetc());
+  return bytes;
 }

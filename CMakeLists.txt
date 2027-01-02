@@ -258,6 +258,7 @@ add_library(gman SHARED
   libgman/gmanrendermanimpl.cpp
   libgman/gmanrenderprogress.cpp
   libgman/gmanribparse.cpp
+  libgman/gmanribread.cpp
   libgman/gmanribtokenize.cpp
   libgman/gmansamplebuffer.cpp
   libgman/gmansampling.cpp

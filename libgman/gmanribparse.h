@@ -25,12 +25,12 @@
 
 #pragma once
 
-#include <istream>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <span>
+#include <streambuf>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,7 +38,7 @@
 #include "gman/export.h"
 #include "gmanerror.h"
 #include "gmanrenderman.h"
-#include "gmanribtokenize.h"
+#include "gmanribread.h"
 #include "ri.h"
 
 /*
@@ -57,27 +57,12 @@ public: // types
     void (GMANRIBParse::*parse)();
   };
 
-  class TokenVector : public std::vector<GMANToken> {
-  public:
-    std::vector<std::string> toStringVector();
-    std::vector<int> toRtIntVector();
-    std::vector<RtFloat> toRtFloatVector();
-  };
-
-  /*
-   * Global static data
-   */
-
-  /* A RIB that includes itself, directly or through a chain of archives,
-   * is a hang rather than a parse error without a depth cap. */
-  static const int maxArchiveDepth;
-
 private:
   GMANRenderMan& renderMan;
 
-  // the token stream currently being read -- the top-level RIB file or,
-  // while inside ReadArchive, the archive
-  std::unique_ptr<std::istream> ribStream;
+  // reads the file now being parsed -- the top-level RIB or, while inside
+  // ReadArchive, the archive
+  gman::rib::Reader reader;
 
   // the top-level RIB as gman was given it, named in every error raised while
   // it parses
@@ -110,9 +95,7 @@ private:
   // LeakSanitizer catches on the very first RIB with real parameters.
   struct PendingParamValue {
     RtPointer value;
-    unsigned int count; // element count; parseArray populates it via
-                        // tokenVector.size() for float arrays too, not only
-                        // string arrays
+    unsigned int count; // element count of whichever storage value names
     // Owns value's buffer through whichever of floatStorage, intStorage or
     // tokenStorage holds it: moving a vector preserves its buffer, so value
     // keeps pointing at that data once this struct is in pendingParamValues.
@@ -128,11 +111,6 @@ private:
   std::vector<std::vector<RtToken>> pendingTokenArrays;
   std::vector<std::vector<RtPointer>> pendingParmArrays;
   std::vector<std::vector<int>> pendingCountArrays;
-
-  GMANRIBTokenize tokenizer;
-
-  GMANToken currentToken;
-  GMANToken lookAheadToken;
 
   LightHandleMap lightHandleMap;
   ObjectHandleMap objectHandleMap;
@@ -169,9 +147,6 @@ public:
   bool hasSomethingToMake() const { return somethingToMake; }
 
 private:
-  const GMANToken& peekToken();
-  const GMANToken& nextToken();
-
   // Utility functions
   RtFloat nextFloat();
   int nextInt();
@@ -182,8 +157,6 @@ private:
   // the caller reaches its own cleanup -- so nothing downstream of this
   // call can leak the token by forgetting to release it.
   std::string copyStringToken();
-
-  TokenVector parseArray();
 
   // counts[i] is the element count actually supplied for parms[i], the
   // same index space as tokens/parms -- index-aligned by construction
@@ -214,16 +187,16 @@ private:
   // leaves it
   void parseStatements();
 
-  // opens path once and reads it as a stream, decompressing it on the way if it
-  // is gzip'd (detected by magic bytes, not by extension). Throws GMANError
+  // opens path once and returns a buffer of its bytes, decompressed if it is
+  // gzip'd (detected by magic bytes, not by extension). Throws GMANError
   // RIE_NOFILE for a path that cannot be opened and RIE_BADFILE for one that
-  // cannot be read, as the stream does at a later fault.
-  static std::unique_ptr<std::istream> openRibStream(const std::string& path);
+  // cannot be read, as the buffer does at a later fault.
+  static std::unique_ptr<std::streambuf> openRibBuffer(const std::string& path);
 
   // an unrecognized keyword: warn once per name, then consume its arguments
   // by balancing brackets so the token stream stays in sync, without
   // knowing the request's grammar
-  void skipUnknownRequest(const std::string& name);
+  void skipUnknownRequest(std::string name);
 
   // releases every buffer parseParameterList allocated for the request just
   // dispatched
@@ -304,6 +277,8 @@ private:
   void parseReadArchive();
   void parseObjectInstance();
   void parseBasis();
+  // one of Basis's two matrices: 16 reals in brackets or a standard basis's name
+  gman::rib::Matrix parseBasisMatrix();
   void parseAtmosphere();
   void parseDisplacement();
   void parseImager();

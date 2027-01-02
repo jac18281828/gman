@@ -97,7 +97,7 @@ public:
 // Decodes one RIB string token through the tokenizer's public entry point.
 std::string decode(GMANRIBTokenize& tokenizer, std::string const& ribText) {
   auto stream = std::istringstream(ribText);
-  return tokenizer.getNext(stream).getString();
+  return tokenizer.getNext(*stream.rdbuf()).getString();
 }
 
 // text with every occurrence of from replaced by to.
@@ -189,7 +189,7 @@ int main(int argc, char* argv[]) {
     auto threw = false;
     try {
       auto stream = std::istringstream("\"\\1");
-      tokenizer.getNext(stream);
+      tokenizer.getNext(*stream.rdbuf());
     } catch (...) {
       threw = true;
     }
@@ -198,7 +198,7 @@ int main(int argc, char* argv[]) {
     threw = false;
     try {
       auto stream = std::istringstream("\"\\10");
-      tokenizer.getNext(stream);
+      tokenizer.getNext(*stream.rdbuf());
     } catch (...) {
       threw = true;
     }
