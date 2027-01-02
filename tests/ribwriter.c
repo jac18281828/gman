@@ -23,12 +23,12 @@
  * API, argv[1] is the output path (a .rib name under the build tree),
  * argv[2] the golden path.
  *
- * The scene sticks to requests the GMANASCII audit does not name as broken,
- * so it says nothing about G2's work. Left out, each for a listed finding:
+ * The scene covers requests known to serialize correctly, including the
+ * SubdivisionMesh tag-array regression. Left out, each for a listed finding:
  * LightSource and AreaLightSource (B1, no shader name or sequence number),
  * Patch/PatchMesh/Curves/NuPatch/TrimCurve (B2, F1), Declare (B3), filter
  * names on PixelFilter/Make* (B5), Procedural (B6), ObjectBegin/Instance
- * (B7), Hyperboloid (B8), Blobby/SubdivisionMesh (B9), ColorSamples (H5) and
+ * (B7), Hyperboloid (B8), Blobby (B9), ColorSamples (H5) and
  * any facevarying parameter (H6). Every argument keeps to six significant
  * digits so audit H1's precision loss cannot show.
  *
@@ -100,6 +100,13 @@ static void writeScene(void) {
   RtFloat squareP[] = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
   RtPointer polyParms[] = {squareP};
 
+  RtInt meshNverts[] = {4};
+  RtInt meshVerts[] = {0, 1, 2, 3};
+  RtToken tags[] = {"interpolateboundary", "crease"};
+  RtInt nargs[] = {0, 0, 2, 1};
+  RtInt intargs[] = {0, 1};
+  RtFloat floatargs[] = {2};
+
   RiFrameBegin(1);
   RiFormat(640, 480, 1);
   RiProjectionV("perspective", 1, projTokens, projParms);
@@ -122,6 +129,9 @@ static void writeScene(void) {
   RiParaboloid(1, 0, 1, 360, RI_NULL);
   RiTorus(1, 0.5, 0, 360, 360, RI_NULL);
   RiPolygonV(4, 1, polyTokens, polyParms);
+  RiSubdivisionMeshV("catmull-clark", 1, meshNverts, meshVerts, 2, tags, nargs, intargs, floatargs, 1, polyTokens,
+                     polyParms);
+  RiSubdivisionMeshV("catmull-clark", 1, meshNverts, meshVerts, 0, NULL, NULL, NULL, NULL, 1, polyTokens, polyParms);
   RiTransformEnd();
   RiAttributeEnd();
   RiWorldEnd();
