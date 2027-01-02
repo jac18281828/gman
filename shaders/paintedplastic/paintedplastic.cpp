@@ -40,12 +40,6 @@
 #include "gmanvector.h"
 #include "ri.h"
 
-namespace {
-
-constexpr gman::Real kFrameTolerance = 1.0e-4;
-
-} // namespace
-
 /**
  * surface paintedplastic(float Ka=1, Kd=.5, Ks=.5, roughness=.1;
  *                        color specularcolor=1; string texturename="";
@@ -91,6 +85,8 @@ constexpr gman::Real kFrameTolerance = 1.0e-4;
 namespace gmanshader {
 
 namespace {
+
+constexpr gman::Real kFrameTolerance = 1.0e-4;
 
 std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureResolver const& textures, std::string const& name) {
   if (name.empty()) {

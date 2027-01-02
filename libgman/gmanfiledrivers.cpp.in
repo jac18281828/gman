@@ -59,6 +59,7 @@ namespace {
 
 constexpr int kSixteenBitMax = std::numeric_limits<std::uint16_t>::max();
 constexpr gman::Real kSixteenBitDither = 0.5f;
+constexpr auto kCompressionLevelName = "compressionlevel";
 
 template <typename Driver> bool isOutputOf(GMANOutput const &output) {
   return dynamic_cast<Driver const *>(&output) != nullptr;
@@ -209,8 +210,6 @@ GMANQuantize quantizeRequest(GMANOutput const &output,
 }
 
 namespace {
-
-constexpr auto kCompressionLevelName = "compressionlevel";
 
 // Reports `problem` with the Display's name and the fallback level through
 // GMANHandleError as RIE_RANGE at RIE_WARNING, and returns the fallback level.
