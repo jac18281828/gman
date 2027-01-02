@@ -44,9 +44,9 @@
  *
  */
 
-const char* GMANLoadable::getInfoFncName = "GMANGetLoadableInfo";
-
 namespace {
+
+constexpr auto kGetInfoFncName = "GMANGetLoadableInfo";
 
 // builtFor is read through a pointer to the block, whatever release laid the
 // block out.
@@ -122,13 +122,13 @@ GMANLoadable::GMANLoadable(const char* path) : object(nullptr), objInfo(nullptr)
 
   object = std::shared_ptr<void>(opened, gman::closeModule);
 
-  auto getInfo = (LoadInfoFnc)loadSymbol(getInfoFncName);
+  auto getInfo = (LoadInfoFnc)loadSymbol(kGetInfoFncName);
 
   if (getInfo == nullptr) {
     const auto reason = gman::moduleError();
     auto errorMsg = std::string("Loadable Info function not found: ");
 
-    errorMsg.append(getInfoFncName);
+    errorMsg.append(kGetInfoFncName);
     errorMsg.append(": ");
     errorMsg.append(reason);
 

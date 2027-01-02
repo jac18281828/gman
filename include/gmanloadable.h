@@ -87,8 +87,6 @@ public:
    * result still converts on assignment; the plugin ABI is unchanged. */
   typedef GMANLoadableObjectInfo* (*LoadInfoFnc)();
 
-  static const char* getInfoFncName;
-
 protected:
   // The module's handle, shared by the loader cache and by every holder of an
   // object the module built. The module closes when the last of them releases

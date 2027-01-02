@@ -36,13 +36,13 @@ namespace gman {
 
 namespace {
 
-std::string const loggingGroup = "Logging";
-std::string const defaultProgramName = "gman";
-std::string const radiosityRenderer = "gmanraytracer";
-std::string const radiosityFlag = "--radiosity";
-std::string const radiosityVariable = "GMAN_RADIOSITY";
+std::string const kLoggingGroup = "Logging";
+std::string const kDefaultProgramName = "gman";
+std::string const kRadiosityRenderer = "gmanraytracer";
+std::string const kRadiosityFlag = "--radiosity";
+std::string const kRadiosityVariable = "GMAN_RADIOSITY";
 
-CLI::Validator const nonEmpty(
+CLI::Validator const kNonEmpty(
     [](std::string const& name) {
       if (name.empty()) {
         return std::string("must not be empty");
@@ -54,7 +54,7 @@ CLI::Validator const nonEmpty(
 void declareLevelFlag(CLI::App& app, CommandLine& into, std::string const& names, GMANLogLevel level,
                       std::string const& description) {
   auto const setLevel = [&into, level] { into.level = level; };
-  app.add_flag_callback(names, setLevel, description)->trigger_on_parse()->group(loggingGroup);
+  app.add_flag_callback(names, setLevel, description)->trigger_on_parse()->group(kLoggingGroup);
 }
 
 // The first -v names each image written. A -v that follows it adds the version, each RIB file and the settings.
@@ -67,7 +67,7 @@ void declareVerboseFlag(CLI::App& app, CommandLine& into) {
                         "Also print a line for each image written; -vv adds the version, each RIB file and the "
                         "scene settings")
       ->trigger_on_parse()
-      ->group(loggingGroup);
+      ->group(kLoggingGroup);
 }
 
 void matchOptionNamesIgnoringCase([[maybe_unused]] CLI::App& app) {
@@ -87,14 +87,14 @@ void declareCommandLine(CLI::App& app, CommandLine& into, std::function<std::str
   declareVerboseFlag(app, into);
   declareLevelFlag(app, into, "-d,--debug", LOGLVL_DEBUG, "Print everything");
   app.add_flag("-l,--log-file", into.writeLog, "Also write what gman prints to a log named after each RIB file")
-      ->group(loggingGroup);
+      ->group(kLoggingGroup);
 
   app.add_option("-r,--renderer", into.renderer, "Renderer plugin to load (default: gmanzbuffer)")
       ->type_name("NAME")
       ->take_last()
-      ->check(nonEmpty);
+      ->check(kNonEmpty);
   app.add_flag(
-      radiosityFlag, into.radiosity,
+      kRadiosityFlag, into.radiosity,
       "Add the radiosity pass to the ray tracer, the renderer when -r names none; GMAN_RADIOSITY=1 does the same");
   app.add_flag("--progress", into.progress,
                "Print progress lines during any step of a render that takes over 2 seconds, as Option \"statistics\" "
@@ -116,26 +116,26 @@ std::vector<char const*> cStringsOf(std::vector<std::string> const& strings) {
 }
 
 bool environmentRequestsRadiosity() {
-  auto const* const value = std::getenv(radiosityVariable.c_str());
+  auto const* const value = std::getenv(kRadiosityVariable.c_str());
   return value != nullptr && *value != '\0';
 }
 
 void resolveRadiosity(CLI::App const& app, CommandLine& commandLine) {
-  auto const named = app.count(radiosityFlag) > 0;
+  auto const named = app.count(kRadiosityFlag) > 0;
   if (!named && !environmentRequestsRadiosity()) {
     return;
   }
   commandLine.radiosity = true;
   if (!commandLine.renderer) {
-    commandLine.renderer = radiosityRenderer;
+    commandLine.renderer = kRadiosityRenderer;
     return;
   }
-  if (*commandLine.renderer == radiosityRenderer) {
+  if (*commandLine.renderer == kRadiosityRenderer) {
     return;
   }
-  throw CLI::ValidationError(named ? radiosityFlag : radiosityVariable,
+  throw CLI::ValidationError(named ? kRadiosityFlag : kRadiosityVariable,
                              std::format("renderer {} cannot host the radiosity pass; only {} does",
-                                         *commandLine.renderer, radiosityRenderer));
+                                         *commandLine.renderer, kRadiosityRenderer));
 }
 
 } // namespace
@@ -144,7 +144,7 @@ std::variant<CommandLine, CommandLineExit> parseCommandLine(std::vector<std::str
                                                             std::function<std::string()> const& versionText) {
   auto arguments = argv;
   if (arguments.empty()) {
-    arguments.push_back(defaultProgramName);
+    arguments.push_back(kDefaultProgramName);
   }
   if (arguments.size() == 1) {
     arguments.push_back("--help");

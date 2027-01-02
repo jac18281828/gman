@@ -56,16 +56,16 @@ void testNonFiniteWidthIsIgnored() {
       OptionReadingRenderMan impl;
       impl.RiPixelFilter(RiBoxFilter, bad, 3.0f);
       GMANOptions::PixelFilterStruct const& filter = impl.options().getPixelFilter();
-      check(filter.filterfunc == DefaultFilterFunc && filter.xwidth == DefaultFilterXWidth &&
-                filter.ywidth == DefaultFilterYWidth,
+      check(filter.filterfunc == kDefaultFilterFunc && filter.xwidth == kDefaultFilterXWidth &&
+                filter.ywidth == kDefaultFilterYWidth,
             "PixelFilter with xwidth " + what + " keeps the default filter");
     }
     {
       OptionReadingRenderMan impl;
       impl.RiPixelFilter(RiBoxFilter, 3.0f, bad);
       GMANOptions::PixelFilterStruct const& filter = impl.options().getPixelFilter();
-      check(filter.filterfunc == DefaultFilterFunc && filter.xwidth == DefaultFilterXWidth &&
-                filter.ywidth == DefaultFilterYWidth,
+      check(filter.filterfunc == kDefaultFilterFunc && filter.xwidth == kDefaultFilterXWidth &&
+                filter.ywidth == kDefaultFilterYWidth,
             "PixelFilter with ywidth " + what + " keeps the default filter");
     }
   }

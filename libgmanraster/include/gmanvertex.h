@@ -36,11 +36,11 @@ private:
 
   GMANVector normal{0.0, 0.0, 0.0};
 
-  GMANColor color = DefaultBGColor;
+  GMANColor color = kDefaultBGColor;
 
-  // Defaults to DefaultAlpha, opaque: GMANClipEdge::intersect blends the two endpoints' alpha by the clip
+  // Defaults to kDefaultAlpha, opaque: GMANClipEdge::intersect blends the two endpoints' alpha by the clip
   // parameter, so a vertex whose alpha is unset must still hold opaque.
-  GMANAlpha alpha = DefaultAlpha;
+  GMANAlpha alpha = kDefaultAlpha;
 
 public:
   void setLocation(GMANPoint const& p) { location = p; }

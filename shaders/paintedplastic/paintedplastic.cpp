@@ -86,6 +86,8 @@ namespace gmanshader {
 
 namespace {
 
+constexpr gman::Real kFrameTolerance = 1.0e-4;
+
 std::shared_ptr<gman::Texture const> resolveNamed(gman::TextureResolver const& textures, std::string const& name) {
   if (name.empty()) {
     return nullptr;
@@ -130,8 +132,6 @@ private:
 };
 
 namespace {
-
-constexpr gman::Real kFrameTolerance = 1.0e-4;
 
 GMANVector withoutComponent(GMANVector const& v, GMANVector const& unitAxis) { return v - unitAxis * v.dot(unitAxis); }
 

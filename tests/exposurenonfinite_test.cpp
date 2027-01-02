@@ -46,13 +46,13 @@ void testNonFiniteExposureIsIgnored() {
   for (RtFloat const bad : {kNaN, kInfinity, -kInfinity}) {
     OptionReadingRenderMan gainImpl;
     gainImpl.RiExposure(bad, 2.2f);
-    check(gainImpl.options().getExposure().gain == DefaultGain &&
-              gainImpl.options().getExposure().gamma == DefaultGamma,
+    check(gainImpl.options().getExposure().gain == kDefaultGain &&
+              gainImpl.options().getExposure().gamma == kDefaultGamma,
           "Exposure with a gain of " + std::to_string(bad) + " keeps the exposure in force");
     OptionReadingRenderMan gammaImpl;
     gammaImpl.RiExposure(2.0f, bad);
-    check(gammaImpl.options().getExposure().gain == DefaultGain &&
-              gammaImpl.options().getExposure().gamma == DefaultGamma,
+    check(gammaImpl.options().getExposure().gain == kDefaultGain &&
+              gammaImpl.options().getExposure().gamma == kDefaultGamma,
           "Exposure with a gamma of " + std::to_string(bad) + " keeps the exposure in force");
   }
 }

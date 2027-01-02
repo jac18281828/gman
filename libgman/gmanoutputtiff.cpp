@@ -139,7 +139,7 @@ void writeTIFF(std::string const& outputName, OutputTIFF::Compression compressio
  */
 
 // default constructor
-OutputTIFF::OutputTIFF(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {
+OutputTIFF::OutputTIFF(char const* path, int width, int height) : GMANOutput(path, width, height, kDefaultBGColor) {
   // damn the torpedoes and the patents
   compression = LZW;
 };

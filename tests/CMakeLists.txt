@@ -4251,7 +4251,7 @@ if(GMAN_BUILD_RAYTRACER)
     ENVIRONMENT "LD_LIBRARY_PATH=${CMAKE_BINARY_DIR};DYLD_LIBRARY_PATH=${CMAKE_BINARY_DIR}"
     LABELS integration)
 
-  # DefaultBGColor is the RISpec's black: an ambient-only scene with a
+  # kDefaultBGColor is the RISpec's black: an ambient-only scene with a
   # small sphere leaves every corner of an 8x8 frame uncovered, reading
   # exactly (0, 0, 0) under both renderers. See tests/backgroundcolor_test.cpp.
   add_executable(gman_backgroundcolor backgroundcolor_test.cpp)

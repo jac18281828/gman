@@ -41,13 +41,17 @@
 #include "gmanvolumeshader.h"
 #include "ri.h"
 
+namespace {
+
+constexpr auto kLoadShaderFncName = "GMANLoadShader";
+constexpr auto kDestroyShaderFncName = "GMANDestroyShader";
+
+} // namespace
+
 /*
  * RenderMan API GMANLoadableShader
  *
  */
-
-const char* GMANLoadableShader::LoadShaderFncName = "GMANLoadShader";
-char const* GMANLoadableShader::DestroyShaderFncName = "GMANDestroyShader";
 
 // Resolves GMANLoadShader, then GMANDestroyShader, and only then calls
 // GMANLoadShader: a plugin missing either symbol is refused before its own
@@ -58,13 +62,13 @@ GMANLoadableShader::GMANLoadableShader(char const* path, GMANParameterList const
                                        gman::TextureRegistry& textures)
     : GMANShader(), GMANLoadable(path) {
 
-  auto loadShader = (LoadShaderFnc)loadSymbol(LoadShaderFncName);
+  auto loadShader = (LoadShaderFnc)loadSymbol(kLoadShaderFncName);
 
   if (loadShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing shader."));
   }
 
-  const auto destroyShader = reinterpret_cast<DestroyShaderFnc>(loadSymbol(DestroyShaderFncName));
+  const auto destroyShader = reinterpret_cast<DestroyShaderFnc>(loadSymbol(kDestroyShaderFncName));
 
   if (destroyShader == nullptr) {
     throw(GMANError(RIE_NOSHADER, RIE_SEVERE, "Loadable module missing GMANDestroyShader."));

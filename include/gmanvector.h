@@ -148,17 +148,17 @@ template <typename V> struct VectorTraits {};
 
 template <typename T> struct VectorTraits<Vector<T>> {
   using Scalar = T;
-  static constexpr std::size_t components = 3;
+  static constexpr std::size_t kComponents = 3;
 };
 
 template <typename T> struct VectorTraits<Normal<T>> {
   using Scalar = T;
-  static constexpr std::size_t components = 3;
+  static constexpr std::size_t kComponents = 3;
 };
 
 template <typename T> struct VectorTraits<Vector4<T>> {
   using Scalar = T;
-  static constexpr std::size_t components = 4;
+  static constexpr std::size_t kComponents = 4;
 };
 
 template <typename V>
@@ -168,8 +168,8 @@ template <LengthVector V> using VectorScalar = typename VectorTraits<V>::Scalar;
 
 namespace vectormath {
 
-template <LengthVector V> std::array<VectorScalar<V>, VectorTraits<V>::components> parts(V const& v) {
-  if constexpr (VectorTraits<V>::components == 4) {
+template <LengthVector V> std::array<VectorScalar<V>, VectorTraits<V>::kComponents> parts(V const& v) {
+  if constexpr (VectorTraits<V>::kComponents == 4) {
     return {v.getX(), v.getY(), v.getZ(), v.getW()};
   } else {
     return {v.getX(), v.getY(), v.getZ()};
@@ -180,7 +180,7 @@ template <LengthVector V> VectorScalar<V> squaredSum(V const& v) {
   const auto x = v.getX();
   const auto y = v.getY();
   const auto z = v.getZ();
-  if constexpr (VectorTraits<V>::components == 4) {
+  if constexpr (VectorTraits<V>::kComponents == 4) {
     const auto w = v.getW();
     return x * x + y * y + z * z + w * w;
   } else {

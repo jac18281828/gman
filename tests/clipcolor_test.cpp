@@ -37,7 +37,7 @@
  * red.
  *
  * A default-constructed GMANVertex holds location and normal (0, 0, 0), colour
- * DefaultBGColor and alpha DefaultAlpha. Alpha must default
+ * kDefaultBGColor and alpha kDefaultAlpha. Alpha must default
  * to opaque because GMANClipEdge::intersect blends the two end vertices' alpha
  * by the clip parameter, so a vertex left at the default alpha must not
  * corrupt a clipped vertex's alpha.
@@ -117,8 +117,8 @@ void testVertexDefaults() {
         "vertex: a default location is (0, 0, 0)");
   check(near(normal.getX(), 0.0) && near(normal.getY(), 0.0) && near(normal.getZ(), 0.0),
         "vertex: a default normal is (0, 0, 0)");
-  check(channelsMatch(v.getColor(), DefaultBGColor), "vertex: a default colour is DefaultBGColor");
-  check(channelsMatch(v.getAlpha(), DefaultAlpha), "vertex: a default alpha is DefaultAlpha");
+  check(channelsMatch(v.getColor(), kDefaultBGColor), "vertex: a default colour is kDefaultBGColor");
+  check(channelsMatch(v.getAlpha(), kDefaultAlpha), "vertex: a default alpha is kDefaultAlpha");
 }
 
 void testClipVertexInterpolation() {

@@ -20,7 +20,7 @@
 
 /*
  * A small red matte sphere, ambient-only, leaves every corner of an 8x8
- * frame as uncovered background. DefaultBGColor (libgman/gmandefaults.cpp)
+ * frame as uncovered background. kDefaultBGColor (libgman/gmandefaults.cpp)
  * is the RISpec's black, not opaque white, so every corner reads
  * (0, 0, 0) under both renderers. Only RGB is checked; OutputTIFF's
  * constant alpha is out of scope.
@@ -122,5 +122,5 @@ int main(int argc, char* argv[]) {
   check(std::rename("bg.tif", "bg_raytracer.tif") == 0, "ray-traced output renames to bg_raytracer.tif");
   checkCornersBlack("bg_raytracer.tif", "ray tracer");
 
-  return checkSummary("DefaultBGColor is black at every uncovered corner, under both renderers");
+  return checkSummary("kDefaultBGColor is black at every uncovered corner, under both renderers");
 }

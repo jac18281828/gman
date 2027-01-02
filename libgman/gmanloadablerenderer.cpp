@@ -35,17 +35,21 @@
 #include "gmanworld.h"
 #include "ri.h"
 
+namespace {
+
+constexpr auto kLoadRendererFncName = "GMANLoadRenderer";
+
+} // namespace
+
 /*
  * RenderMan API GMANLoadableRenderer
  *
  */
 
-const char* GMANLoadableRenderer::LoadRendererFncName = "GMANLoadRenderer";
-
 // default constructor
 GMANLoadableRenderer::GMANLoadableRenderer(const char* path) : GMANRenderer(), GMANLoadable(path), renderer(nullptr) {
 
-  LoadRendererFnc loadRenderer = (LoadRendererFnc)loadSymbol(LoadRendererFncName);
+  LoadRendererFnc loadRenderer = (LoadRendererFnc)loadSymbol(kLoadRendererFncName);
 
   if (loadRenderer == nullptr) {
     throw(GMANError(RIE_SYSTEM, RIE_SEVERE, "Loadable module missing renderer."));

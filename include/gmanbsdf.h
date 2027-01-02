@@ -69,6 +69,9 @@
 
 namespace gman {
 
+// A BSDF holds at most this many lobes.
+inline constexpr std::size_t kMaxLobes = 8;
+
 enum class LobeKind { lambert, ggx, mirror, dielectric, diffuseTransmission, coat };
 
 // One lobe of a BSDF: a kind and the fields that kind reads. Every kind
@@ -129,9 +132,6 @@ struct GMAN_EXPORT FresnelResult {
 // the incident cosine. A cosThetaO a rounding error past 1 reads as normal
 // incidence. A NaN cosThetaO yields a NaN reflectance at unequal indices.
 GMAN_EXPORT FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO);
-
-// A BSDF holds at most this many lobes.
-inline constexpr std::size_t kMaxLobes = 8;
 
 // The direction every lobe kind reads, built once per wo: the normal as
 // built, wo, wo's cosine against that normal, the tangent frame flipped to

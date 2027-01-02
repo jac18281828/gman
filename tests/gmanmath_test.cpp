@@ -21,7 +21,7 @@
 /*
  * The RenderMan Shading Language functions of gmanmath.h, checked at run time
  * against their definitions: radians, atan, mod and round. Floating-point
- * edges follow IEEE 754 and C's Annex F, and a NaN operand gives NaN. DEGTORAD
+ * edges follow IEEE 754 and C's Annex F, and a NaN operand gives NaN. kDegToRad
  * is checked through GMANRadians.
  *
  * Inputs whose result the language leaves open, such as a rounding tie or the
