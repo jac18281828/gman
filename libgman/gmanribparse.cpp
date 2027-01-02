@@ -277,12 +277,15 @@ struct CloseGzip {
 // A failed read throws, so that it cannot pass for the end of the file.
 class RibBuffer : public std::streambuf {
 public:
-  explicit RibBuffer(std::string const& ribPath)
-      : path(ribPath), file(gzopen(ribPath.c_str(), "rb")), buffer(kRibBufferBytes) {
+  explicit RibBuffer(std::string const& ribPath) : path(ribPath), file(gzopen(ribPath.c_str(), "rb")) {
     if (!file) {
       throw GMANError(RIE_NOFILE, RIE_ERROR, std::format("GMANRIBParse: cannot open \"{}\"", path).c_str());
     }
   }
+
+  // std::streambuf holds pointers into buffer, and a copy would keep them.
+  RibBuffer(RibBuffer const&) = delete;
+  RibBuffer& operator=(RibBuffer const&) = delete;
 
 protected:
   // No room is kept for putback: the tokenizer looks at a character before it
@@ -315,7 +318,7 @@ private:
 
   std::string path;
   std::unique_ptr<std::remove_pointer_t<gzFile>, CloseGzip> file;
-  std::vector<char> buffer;
+  std::array<char, kRibBufferBytes> buffer{};
 };
 
 } // namespace
