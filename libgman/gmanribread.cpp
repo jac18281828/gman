@@ -38,11 +38,11 @@ namespace gman::rib {
 
 namespace {
 
-constexpr auto MatrixOrder = std::size_t{4};
+constexpr auto kMatrixOrder = std::size_t{4};
 
-template <typename T> constexpr char const* WrongElement = "Non-string in array.";
-template <> constexpr char const* WrongElement<int> = "Non-integer in array.";
-template <> constexpr char const* WrongElement<RtFloat> = "Non-number in array.";
+template <typename T> constexpr char const* kWrongElement = "Non-string in array.";
+template <> constexpr char const* kWrongElement<int> = "Non-integer in array.";
+template <> constexpr char const* kWrongElement<RtFloat> = "Non-number in array.";
 
 // The token's value as a T, if it holds one.
 template <typename T> std::optional<T> valueOf(GMANToken const& token) {
@@ -97,7 +97,7 @@ template <typename T> std::vector<T> readElements(Reader& in, int openLine) {
     }
   });
   if (firstWrongLine) {
-    throw errorAtLine(*firstWrongLine, RIE_SYNTAX, RIE_ERROR, WrongElement<T>);
+    throw errorAtLine(*firstWrongLine, RIE_SYNTAX, RIE_ERROR, kWrongElement<T>);
   }
   return values;
 }
@@ -155,7 +155,7 @@ Values Reader::parameterValue(bool integer) {
     return readElements<RtFloat>(*this, openLine);
   }
   if (type == GMANToken::REAL && integer) {
-    throw errorAtLine(next().getLine(), RIE_SYNTAX, RIE_ERROR, WrongElement<int>);
+    throw errorAtLine(next().getLine(), RIE_SYNTAX, RIE_ERROR, kWrongElement<int>);
   }
   if (type == GMANToken::LONGINT && integer) {
     return std::vector<int>{this->integer()};
@@ -168,13 +168,13 @@ Values Reader::parameterValue(bool integer) {
 
 Matrix Reader::matrix(std::string_view owner) {
   const auto values = reals();
-  if (values.size() != MatrixOrder * MatrixOrder) {
+  if (values.size() != kMatrixOrder * kMatrixOrder) {
     const auto message = std::format("GMANRIBParse: {} matrix must have 16 elements", owner);
     throw GMANError(RIE_CONSISTENCY, RIE_ERROR, message.c_str());
   }
   auto result = Matrix();
   for (auto i = std::size_t{0}; i < values.size(); ++i) {
-    result.rows[i / MatrixOrder][i % MatrixOrder] = values[i];
+    result.rows[i / kMatrixOrder][i % kMatrixOrder] = values[i];
   }
   return result;
 }

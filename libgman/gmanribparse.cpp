@@ -64,9 +64,9 @@
 
 namespace {
 
-constexpr std::size_t RgbComponents = 3;
-constexpr auto RibBufferBytes = std::size_t{1} << 16;
-constexpr auto TrimCurveArrays = 9;
+constexpr std::size_t kRgbComponents = 3;
+constexpr auto kRibBufferBytes = std::size_t{1} << 16;
+constexpr auto kTrimCurveArrays = 9;
 
 namespace fs = std::filesystem;
 
@@ -153,11 +153,11 @@ template <typename Request> void dispatchWithCounts(GMANRenderMan& renderMan, in
 }
 
 void requireConsistentColorSamples(std::vector<RtFloat> const& nRGB, std::vector<RtFloat> const& RGBn) {
-  if (nRGB.size() != RGBn.size() || nRGB.size() % RgbComponents != 0) {
+  if (nRGB.size() != RGBn.size() || nRGB.size() % kRgbComponents != 0) {
     throw GMANError(RIE_CONSISTENCY, RIE_ERROR,
                     std::format("ColorSamples: nRGB holds {} values and RGBn holds {}; both must hold the same "
                                 "multiple of {}",
-                                nRGB.size(), RGBn.size(), RgbComponents)
+                                nRGB.size(), RGBn.size(), kRgbComponents)
                         .c_str());
   }
 }
@@ -278,7 +278,7 @@ struct CloseGzip {
 class RibBuffer : public std::streambuf {
 public:
   explicit RibBuffer(std::string const& ribPath)
-      : path(ribPath), file(gzopen(ribPath.c_str(), "rb")), buffer(RibBufferBytes) {
+      : path(ribPath), file(gzopen(ribPath.c_str(), "rb")), buffer(kRibBufferBytes) {
     if (!file) {
       throw GMANError(RIE_NOFILE, RIE_ERROR, std::format("GMANRIBParse: cannot open \"{}\"", path).c_str());
     }
@@ -326,7 +326,7 @@ private:
  */
 // A RIB that reads itself, directly or through a chain of archives, is a
 // hang without a depth cap.
-const int GMANRIBParse::maxArchiveDepth = 64;
+const int GMANRIBParse::kMaxArchiveDepth = 64;
 
 /*
  * RenderMan API gmanribparse
@@ -727,7 +727,7 @@ void GMANRIBParse::parseColorSamples() {
   requireFiniteColorSamples(nRGB, "nRGB");
   requireFiniteColorSamples(RGBn, "RGBn");
 
-  renderMan.RiColorSamples(static_cast<int>(nRGB.size() / RgbComponents), nRGB.data(), RGBn.data());
+  renderMan.RiColorSamples(static_cast<int>(nRGB.size() / kRgbComponents), nRGB.data(), RGBn.data());
 }
 
 void GMANRIBParse::parseCropWindow() {
@@ -1239,7 +1239,7 @@ void GMANRIBParse::parseReadArchive() {
 
   const auto canonicalPath = canonicalOrSelf(resolved);
 
-  if (static_cast<int>(openArchives.size()) >= maxArchiveDepth) {
+  if (static_cast<int>(openArchives.size()) >= kMaxArchiveDepth) {
     auto error = GMANError(RIE_LIMIT, RIE_ERROR,
                            "GMANRIBParse: ReadArchive nesting too deep "
                            "(possible cycle)");
@@ -1432,7 +1432,7 @@ void GMANRIBParse::parseTrimCurve() {
   // TrimCurve nloops ncurves[] order[] knot[] min[] max[] n[] u[] v[] w[]
   nextInt(); // nloops
   // ncurves, order, knot, min, max, n, u, v and w
-  for (auto array = 0; array < TrimCurveArrays; ++array) {
+  for (auto array = 0; array < kTrimCurveArrays; ++array) {
     reader.skipArray();
   }
 }

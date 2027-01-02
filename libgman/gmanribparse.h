@@ -63,7 +63,7 @@ public: // types
 
   /* A RIB that includes itself, directly or through a chain of archives,
    * is a hang rather than a parse error without a depth cap. */
-  static const int maxArchiveDepth;
+  static const int kMaxArchiveDepth;
 
 private:
   GMANRenderMan& renderMan;

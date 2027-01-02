@@ -50,9 +50,9 @@ using Integers = std::vector<int>;
 using Reals = std::vector<RtFloat>;
 using Strings = std::vector<std::string>;
 
-constexpr auto WholeText = std::size_t{4096};
-constexpr auto Unterminated = "GMANRIBParse: unterminated array (missing ']')";
-constexpr auto ShortMatrix = "GMANRIBParse: Transform matrix must have 16 elements";
+constexpr auto kWholeText = std::size_t{4096};
+constexpr auto kUnterminated = "GMANRIBParse: unterminated array (missing ']')";
+constexpr auto kShortMatrix = "GMANRIBParse: Transform matrix must have 16 elements";
 
 // Serves a text in blocks of size bytes from one buffer, which each refill
 // overwrites.
@@ -79,7 +79,7 @@ private:
   std::size_t served{0};
 };
 
-Reader readerOf(std::string const& text, std::size_t size = WholeText) {
+Reader readerOf(std::string const& text, std::size_t size = kWholeText) {
   return Reader(std::make_unique<Blocks>(text, size));
 }
 
@@ -179,7 +179,7 @@ void checkBytesThatAreNotText() {
   const auto unknown = Refusal{RIE_BADFILE, "Unknown character in ribfile", 2};
   for (auto const byte : {'\xff', '\0'}) {
     const auto text = std::string("Sides\n") + byte + " 1";
-    for (auto const size : {std::size_t{1}, std::size_t{6}, WholeText}) {
+    for (auto const size : {std::size_t{1}, std::size_t{6}, kWholeText}) {
       const auto what = std::format("byte {} in blocks of {}", static_cast<unsigned char>(byte), size);
       auto in = readerOf(text, size);
       check(seen(in.next()) == Seen{GMANToken::WORD, "Sides", 1}, what + ": the word before it");
@@ -225,7 +225,7 @@ void checkArrayErrors() {
   checkRefuses("[\"a\"\n1\n2.5]", &Reader::strings, {RIE_SYNTAX, "Non-string in array.", 2},
                "strings: the first of two wrong elements");
 
-  const auto open = Refusal{RIE_SYNTAX, Unterminated, 2};
+  const auto open = Refusal{RIE_SYNTAX, kUnterminated, 2};
   checkRefuses("\n[1\nFoo\n2\n3", &Reader::integers, open, "integers: a wrong element and no ']'");
   checkRefuses("\n[1\nFoo\n2\n3", &Reader::reals, open, "reals: a wrong element and no ']'");
   checkRefuses("\n[\"a\"\n1\n\"b\"\n", &Reader::strings, open, "strings: a wrong element and no ']'");
@@ -303,7 +303,7 @@ void checkMatrix() {
   check(inRowOrder, "matrix: the elements in row order");
   check(wordFollows(in), "matrix: the word after it");
 
-  const auto wrongLength = Refusal{RIE_CONSISTENCY, ShortMatrix, 0};
+  const auto wrongLength = Refusal{RIE_CONSISTENCY, kShortMatrix, 0};
   for (auto const* const text :
        {"[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14]", "[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16]"}) {
     auto wrong = readerOf(text);
