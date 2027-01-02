@@ -57,6 +57,8 @@
 #include "gmanray.h"
 #include "gmanraybvh.h"
 #include "gmanrayoccluder.h"
+#include "gmanrayoffset.h"
+#include "gmanraypolygonmesh.h"
 #include "gmanrayprimitive.h"
 #include "gmanraytracerenderer.h"
 #include "gmanreal.h"
@@ -80,6 +82,10 @@ constexpr std::uint32_t kAreaLightSeed = 0x2f6b1d93u;
 // Seeds every gather of this renderer. Changing it changes every image in which
 // a BSDF-lit hit has a diffuse transmitter between it and a light.
 constexpr std::uint32_t kGatherSeed = 0x8c5a3e17u;
+
+// Seeds every draw of directions from ggx and coat lobes. Changing it changes
+// every image in which such a lobe lies under an area emitter.
+constexpr std::uint32_t kGlossSeed = 0x5d9e8b27u;
 
 // pass's irradiance at hit from dir, and the pointer gman::shade takes
 // for it: null when pass is null, so a call site needs one line instead
@@ -220,6 +226,40 @@ bool holdsOnlyDeltaLobes(gman::BSDF const& bsdf) {
   return true;
 }
 
+// The ggx and coat lobes of bsdf alone, on its two normals, frozen toward wo.
+// Empty where bsdf holds neither.
+std::optional<gman::BSDFView> glossView(gman::BSDF const& bsdf, GMANVector const& wo) {
+  auto builder = gman::BSDFBuilder(bsdf.shadingNormal());
+  auto glossy = false;
+  for (auto i = std::size_t{0}; i < bsdf.lobeCount(); ++i) {
+    auto const& lobe = bsdf.lobe(i);
+    if (lobe.kind == gman::LobeKind::ggx) {
+      builder.addGGX(lobe.weight, lobe.alpha);
+      glossy = true;
+    } else if (lobe.kind == gman::LobeKind::coat) {
+      builder.addCoat(lobe.weight, lobe.alpha, lobe.eta);
+      glossy = true;
+    }
+  }
+  if (!glossy) {
+    return std::nullopt;
+  }
+  return builder.build().withBaseNormal(bsdf.baseNormal()).toward(wo);
+}
+
+// The end of the shadow walk from P toward hit, on the emitting side of
+// emitter: hit.point moved along hit.normal by gman::offsetDistance of the
+// largest absolute coordinate among P, hit.point and the shape of emitter. The
+// shadow target of a draw on an emitter clears it by the same rule.
+GMANPoint clearedTarget(gman::Emitter const& emitter, GMANPoint const& P, GMANHit const& hit) {
+  const auto magnitude =
+      std::max({std::fabs(P.getX()), std::fabs(P.getY()), std::fabs(P.getZ()), std::fabs(hit.point.getX()),
+                std::fabs(hit.point.getY()), std::fabs(hit.point.getZ()), emitter.shape->getMagnitude()});
+  const auto clearance = gman::offsetDistance(magnitude);
+  return GMANPoint(hit.point.getX() + hit.normal.getX() * clearance, hit.point.getY() + hit.normal.getY() * clearance,
+                   hit.point.getZ() + hit.normal.getZ() * clearance);
+}
+
 // ray carried on past hit, which lies on it. The origin is offset along the
 // normal of the surface rather than along the ray: an offset along the
 // direction gives a perpendicular clearance of offset * |Ng . D|, which
@@ -233,11 +273,26 @@ GMANRay rayBeyond(GMANRay const& ray, GMANHit const& hit) {
 
 } // namespace
 
-std::optional<GMANLight> GMANAreaLightSample::drawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
-                                                     std::uint32_t index) const {
+std::optional<GMANAreaLightSample::AreaDraw> GMANAreaLightSample::areaDrawOn(GMANPoint const& P, std::uint32_t site,
+                                                                             std::uint32_t emitter,
+                                                                             std::uint32_t index) const {
   const auto dimension = site * static_cast<std::uint32_t>(lights.emitters.size()) + emitter;
   const auto uv = gman::sample2D(kAreaLightSeed, gridX, gridY, index, lights.drawsPerEmitter, dimension);
-  return drawnLight(gman::sample(lights.emitters[emitter], P, uv.u1, uv.u2), P, lights.drawsPerEmitter);
+  const auto arriving = gman::sample(lights.emitters[emitter], P, uv.u1, uv.u2);
+  const auto light = drawnLight(arriving, P, lights.drawsPerEmitter);
+  if (!light) {
+    return std::nullopt;
+  }
+  return AreaDraw{*light, arriving.pdf};
+}
+
+std::optional<GMANLight> GMANAreaLightSample::drawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
+                                                     std::uint32_t index) const {
+  const auto drawn = areaDrawOn(P, site, emitter, index);
+  if (!drawn) {
+    return std::nullopt;
+  }
+  return drawn->light;
 }
 
 std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrimitive const& hitPrimitive,
@@ -260,6 +315,10 @@ std::vector<GMANLight> GMANAreaLightSample::draw(GMANPoint const& P, GMANRayPrim
 
 gman::Sample2D GMANAreaLightSample::gatherPoint(std::uint32_t dimension, std::uint32_t index) const {
   return gman::sample2D(kGatherSeed, gridX, gridY, index, lights.gatherSamples, dimension);
+}
+
+gman::Sample2D GMANAreaLightSample::glossPoint(std::uint32_t site, std::uint32_t index) const {
+  return gman::sample2D(kGlossSeed, gridX, gridY, index, lights.drawsPerEmitter, site);
 }
 
 bool GMANRayTracer::passTransmitters(GMANRay& ray, GMANHit& hit, GMANRayPrimitive const*& primitive) const {
@@ -436,22 +495,24 @@ GMANColor GMANRayTracer::withGather(GMANColor const& direct, gman::Real share, g
 }
 
 GMANRayTracer::EmitterDraws GMANRayTracer::withDraws(GMANColor direct, gman::BSDFView const& view,
+                                                     std::optional<gman::BSDFView> const& gloss,
                                                      gman::SurfacePoint const& point, std::uint32_t site,
                                                      std::uint32_t emitter) const {
   auto crossed = false;
   auto black = std::uint32_t{0};
   auto cast = std::uint32_t{0};
   for (auto i = std::uint32_t{0}; i < areaSample->drawsPerEmitter(); ++i) {
-    const auto draw = areaSample->drawOn(point.P, site, emitter, i);
+    const auto draw = areaSample->areaDrawOn(point.P, site, emitter, i);
     if (!draw) {
       continue;
     }
-    const auto lit = litDirection(view, *draw, point.P);
+    const auto lit = litDirection(view, draw->light, point.P);
     if (!lit) {
       continue;
     }
-    const auto shadow = walkToArea(point, lit->arriving.wi, draw->getPosition(), !gatherOff());
-    direct = direct + lit->response * lit->arriving.Cl * shadow.v;
+    const auto shadow = walkToArea(point, lit->arriving.wi, draw->light.getPosition(), !gatherOff());
+    const auto weight = gloss ? gman::powerHeuristic(draw->pdf, gloss->pdf(lit->arriving.wi)) : gman::Real{1};
+    direct = direct + lit->response * lit->arriving.Cl * shadow.v * weight;
     crossed = crossed || shadow.crossedDiffuseTransmitter;
     ++cast;
     if (gman::isBlack(shadow.v)) {
@@ -461,18 +522,87 @@ GMANRayTracer::EmitterDraws GMANRayTracer::withDraws(GMANColor direct, gman::BSD
   return {direct, gatherShare(crossed, black, cast)};
 }
 
-GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::BSDFView const& view,
-                                        GMANRayPrimitive const& hitPrimitive, gman::SurfacePoint const& point,
+GMANColor GMANRayTracer::lightAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Real pdf,
+                                    gman::Emitter const& emitter) const {
+  auto const& radiance = emitter.light->getCl();
+  auto sum = gman::kBlack;
+  if (!colorFinite(radiance)) {
+    return sum;
+  }
+  const auto start = gman::shadowStart(point, wi);
+  const auto origin = gman::offsetOrigin(start.origin, point.Ng, wi, point.surfaceMagnitude);
+  // The intersection of a mesh gives one face at a distance, and of two coincident faces only one emits toward point,
+  // so each face of a mesh is met on its own.
+  auto const& shape = *emitter.shape;
+  auto const* const mesh = dynamic_cast<GMANRayPolygonMesh const*>(&shape);
+  const auto parts = mesh != nullptr ? mesh->getFaceCount() : std::size_t{1};
+  auto met = 0;
+  for (auto part = std::size_t{0}; part < parts; ++part) {
+    GMANRayPrimitive const& surface = mesh != nullptr ? mesh->getFace(part) : shape;
+    auto nearBound = gman::Real{RI_EPSILON};
+    for (; met < gman::kMaxCompositeLayers; ++met) {
+      auto hit = GMANHit();
+      if (!surface.intersect(GMANRay(origin, wi, nearBound, RI_INFINITY), hit)) {
+        break;
+      }
+      // The origin stays and the near bound passes this point, so no point is met twice.
+      nearBound = std::nextafter(hit.t, RI_INFINITY);
+      const auto normal = GMANNormal(hit.normal.getX(), hit.normal.getY(), hit.normal.getZ());
+      const auto emitterPdf = gman::lightSolidAnglePdf(emitter, point.P, hit.point, normal);
+      if (!(emitterPdf > gman::Real{0})) {
+        continue;
+      }
+      const auto shadow = walkToArea(point, wi, clearedTarget(emitter, point.P, hit), false);
+      sum = sum + radiance * shadow.v * gman::powerHeuristic(pdf, emitterPdf);
+    }
+  }
+  return sum;
+}
+
+GMANColor GMANRayTracer::withGlossDraws(GMANColor direct, gman::BSDFView const& view, gman::BSDFView const& gloss,
+                                        gman::SurfacePoint const& point, GMANRayPrimitive const& hitPrimitive,
                                         std::uint32_t site) const {
+  const auto count = areaSample->drawsPerEmitter();
+  for (auto i = std::uint32_t{0}; i < count; ++i) {
+    const auto uv = areaSample->glossPoint(site, i);
+    const auto draw = gloss.sample(uv.u1, uv.u2);
+    if (!(draw.pdf > gman::Real{0})) {
+      continue;
+    }
+    const auto response = view.eval(draw.wi);
+    if (gman::isBlack(response)) {
+      continue;
+    }
+    for (auto const& emitter : areaSample->emitters()) {
+      if (emitter.shape == &hitPrimitive) {
+        continue;
+      }
+      const auto light = lightAlong(point, draw.wi, draw.pdf, emitter);
+      direct = direct + response * light / (draw.pdf * static_cast<gman::Real>(count));
+    }
+  }
+  return direct;
+}
+
+GMANColor GMANRayTracer::withAreaLights(GMANColor direct, gman::SurfacePoint const& point, gman::BSDF const& bsdf,
+                                        GMANRayPrimitive const& hitPrimitive, std::uint32_t site) const {
   auto const& emitters = areaSample->emitters();
+  if (std::ranges::all_of(emitters, [&](gman::Emitter const& emitter) { return emitter.shape == &hitPrimitive; })) {
+    return direct;
+  }
+  const auto view = bsdf.toward(-point.I);
+  const auto gloss = glossView(bsdf, -point.I);
   for (auto e = std::uint32_t{0}; e < emitters.size(); ++e) {
     if (emitters[e].shape == &hitPrimitive) {
       continue;
     }
-    const auto drawn = withDraws(direct, view, point, site, e);
+    const auto drawn = withDraws(direct, view, gloss, point, site, e);
     direct = withGather(drawn.direct, drawn.gatherShare, view, point, emitters[e]);
   }
-  return direct;
+  if (!gloss) {
+    return direct;
+  }
+  return withGlossDraws(direct, view, *gloss, point, hitPrimitive, site);
 }
 
 GMANColor GMANRayTracer::lightBehind(gman::BSDF const& bsdf, GMANHit const& hit, GMANVector const& I) const {
@@ -504,7 +634,7 @@ gman::Shading GMANRayTracer::litThroughBSDF(gman::BSDFShading const& parts, GMAN
   }
   const auto scatters = !holdsOnlyDeltaLobes(parts.bsdf);
   if (areaSample != nullptr && scatters) {
-    direct = withAreaLights(direct, view, hitPrimitive, point, site);
+    direct = withAreaLights(direct, point, parts.bsdf, hitPrimitive, site);
   }
   if (gathersEveryLight() && scatters) {
     direct = direct + gather(view, point, nullptr);

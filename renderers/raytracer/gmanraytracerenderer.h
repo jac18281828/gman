@@ -129,9 +129,12 @@ struct GMANAreaLights {
  * order of shading and draws none. The pattern is a pure function of the
  * absolute sample-grid coordinate of the camera sample, the emitter and the
  * place of the shading point in the order of the shading of that sample, so no
- * worker count or row order changes a draw. The patterns of the sample's
- * gathers come from a seed and a count of their own, so a gather moves no draw.
- * Only one thread works on a sample.
+ * worker count or row order changes a draw. A shading point also has a
+ * stratified pattern of drawsPerEmitter points, shared by the emitters, for the
+ * directions drawn from its ggx and coat lobes. Those patterns come from a seed
+ * of their own, and the patterns of the sample's gathers from a seed and a count
+ * of their own, so neither moves a draw on an emitter. Only one thread works on
+ * a sample.
  */
 class GMANAreaLightSample {
 public:
@@ -163,6 +166,22 @@ public:
   // gives none.
   std::optional<GMANLight> drawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
                                   std::uint32_t index) const;
+
+  // The light of one draw on an emitter and the density of the draw per unit
+  // solid angle at the receiving point.
+  struct AreaDraw {
+    GMANLight light;
+    gman::Real pdf;
+  };
+
+  // The light of drawOn() with the density of its draw.
+  std::optional<AreaDraw> areaDrawOn(GMANPoint const& P, std::uint32_t site, std::uint32_t emitter,
+                                     std::uint32_t index) const;
+
+  // Point index of the stratified pattern of drawsPerEmitter() points that the
+  // shading point at place site draws directions from its ggx and coat lobes
+  // with. index < drawsPerEmitter().
+  gman::Sample2D glossPoint(std::uint32_t site, std::uint32_t index) const;
 
   std::uint32_t drawsPerEmitter() const { return lights.drawsPerEmitter; }
 
@@ -237,6 +256,14 @@ private:
  * hit faces the ray. A BSDF-lit hit whose lobes are all mirror or dielectric
  * reflects nothing of a draw, so none is made on it. Bound to none, it shades
  * through the lights of its hits alone.
+ *
+ * A BSDF-lit hit with a ggx or coat lobe, and an emitter it does not lie on,
+ * also draws drawsPerEmitter directions from those lobes alone. Each direction
+ * takes the radiance of every point that faces the hit along it, up to
+ * gman::kMaxCompositeLayers points of each such emitter, through the shadow walk
+ * of a draw on the emitter. gman::powerHeuristic weighs that direction density
+ * against the density of the draws on the emitter, and both kinds of draw carry
+ * their weight. Every other hit draws no such direction.
  *
  * Bound to an indirect pass, every hit hands its shader the pass's irradiance
  * on the side of the ray. A BSDF-lit hit also gains Oi times tauD() of its BSDF
@@ -341,10 +368,27 @@ private:
   // faces away from a ray along I: black with no pass and where tauD() is black.
   GMANColor lightBehind(gman::BSDF const& bsdf, GMANHit const& hit, GMANVector const& I) const;
 
-  // direct plus what view reflects of the area draws of the shading point at
-  // place site, and of each emitter's share of its gather.
-  GMANColor withAreaLights(GMANColor direct, gman::BSDFView const& view, GMANRayPrimitive const& hitPrimitive,
-                           gman::SurfacePoint const& point, std::uint32_t site) const;
+  // direct plus what bsdf reflects toward the viewer of every area emitter but
+  // hitPrimitive itself at point, of the shading point at place site: the draws
+  // on each emitter, the directions drawn from the ggx and coat lobes of bsdf
+  // and each emitter's share of its gather.
+  GMANColor withAreaLights(GMANColor direct, gman::SurfacePoint const& point, gman::BSDF const& bsdf,
+                           GMANRayPrimitive const& hitPrimitive, std::uint32_t site) const;
+
+  // direct plus what view reflects of the light that the directions drawn from
+  // gloss, the ggx and coat lobes of the hit, meet on the emitters but
+  // hitPrimitive itself.
+  GMANColor withGlossDraws(GMANColor direct, gman::BSDFView const& view, gman::BSDFView const& gloss,
+                           gman::SurfacePoint const& point, GMANRayPrimitive const& hitPrimitive,
+                           std::uint32_t site) const;
+
+  // The radiance of emitter that reaches point along wi, a direction of density
+  // pdf: summed over the points of emitter along wi that face point, at most
+  // gman::kMaxCompositeLayers of them met, each through its shadow walk and
+  // weighed by gman::powerHeuristic of pdf against the density of a draw on the
+  // emitter. Black where the radiance of the emitter is not finite.
+  GMANColor lightAlong(gman::SurfacePoint const& point, GMANVector const& wi, gman::Real pdf,
+                       gman::Emitter const& emitter) const;
 
   // What the draws on one emitter give a hit: its direct light and the share of
   // the emitter's gather to add.
@@ -354,9 +398,11 @@ private:
   };
 
   // direct plus what view reflects of the draws on emitters()[emitter] at
-  // point, of the shading point at place site.
-  EmitterDraws withDraws(GMANColor direct, gman::BSDFView const& view, gman::SurfacePoint const& point,
-                         std::uint32_t site, std::uint32_t emitter) const;
+  // point, of the shading point at place site. Where gloss holds the view of the
+  // hit's ggx and coat lobes, gman::powerHeuristic weighs each draw against the
+  // density of that view.
+  EmitterDraws withDraws(GMANColor direct, gman::BSDFView const& view, std::optional<gman::BSDFView> const& gloss,
+                         gman::SurfacePoint const& point, std::uint32_t site, std::uint32_t emitter) const;
 
   // The share of a light's gather to add, crossed true where a shadow ray of the
   // light crosses a diffuse transmitter and black of its cast shadow rays ending
@@ -551,7 +597,10 @@ public:
    * tracer does, and a ray that meets an emitter adds its radiance. A light
    * with a direction, a draw included, reaches a hit through the BSDF of a
    * shader whose definesBSDF() is true and through the illuminance loop of any
-   * other shader. A scene with no area emitter shades through its delta lights
+   * other shader. A BSDF-lit hit with a ggx or coat lobe draws as many
+   * directions from those lobes, which gman::powerHeuristic weighs against the
+   * points on the emitters, so that a narrow highlight under a wide emitter
+   * stays smooth. A scene with no area emitter shades through its delta lights
    * alone. A warning about an emitter that gman::emitters skips as ineligible
    * or unsupported is logged once.
    *

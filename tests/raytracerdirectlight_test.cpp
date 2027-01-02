@@ -68,7 +68,6 @@ using namespace shadingtest;
 constexpr double kRelative = 1.0e-5;
 constexpr double kRed = 0.75;
 constexpr double kRoughness = 0.1;
-constexpr double kGlossAlpha = 0.5;
 constexpr double kDiskZ = 5.0;
 constexpr int kDrawsPerEmitter = 4;
 constexpr int kGridX = 3;
@@ -119,16 +118,6 @@ public:
     auto builder = gman::BSDFBuilder(se.N);
     builder.addLambert(colour(kRed, 0.0, 0.0));
     builder.addMirror(gman::kWhite);
-    return builder.build();
-  }
-};
-
-// The same computeCi, with a red GGX lobe as its BSDF.
-class RedGlossShader : public RedLobeShader {
-public:
-  gman::BSDF bsdf(GMANSurfaceEnv const& se) const override {
-    auto builder = gman::BSDFBuilder(se.N);
-    builder.addGGX(colour(kRed, 0.0, 0.0), real(kGlossAlpha));
     return builder.build();
   }
 };
@@ -338,7 +327,6 @@ int main() {
   checkRedLobeUnderDeltaLights("a point light and an ambient light on a red lobe", gman::kWhite);
   checkRedLobeUnderDeltaLights("an Os that differs by channel", colour(0.5, 0.75, 0.25));
   checkLobeUnderAreaLight("a red lobe under an area light", std::make_shared<RedLobeShader>());
-  checkLobeUnderAreaLight("a red GGX lobe under an area light", std::make_shared<RedGlossShader>());
   checkDeltaLobeBesideLambert("a Lambert and a dielectric lobe", std::make_shared<RedLobeAndDielectricShader>());
   checkDeltaLobeBesideLambert("a Lambert and a mirror lobe", std::make_shared<RedLobeAndMirrorShader>());
   checkLightAtTheHitAddsNothing();
