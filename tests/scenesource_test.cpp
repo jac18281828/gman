@@ -22,8 +22,8 @@
  * Where gman reads a scene from: a plain or gzip'd file, a named pipe and
  * /dev/stdin, each opened once and read as a stream. A source that draws exits
  * 0, prints nothing and writes the pictures the short scene writes from a plain
- * file. A damaged gzip stops at the read error after the requests before the
- * damage have run. A directory, named on the command line or to ReadArchive,
+ * file. A damaged gzip, read by gman or by ReadArchive, stops at the read error
+ * after the requests before the damage have run. A directory, named on the command line or to ReadArchive,
  * stops at an error rather than reading as an empty scene. A scene that a 64 KB
  * block ends inside a token of draws as it does uncut.
  */
@@ -223,6 +223,21 @@ void checkDamagedGzips(std::string const& gman, std::string const& reference, st
         "a gzip with a wrong checksum reports the read error");
 }
 
+void checkGzipArchives(std::string const& gman, std::string const& reference, std::string const& longGzip) {
+  auto const rest = scene(kSecondPicture, "");
+  writeFile("whole.rib", "ReadArchive \"short.rib.gz\"\n" + rest);
+  checkDraws(run(gman, {"whole.rib"}), "a gzip'd archive and the scene after it", reference, Pictures::both);
+
+  writeFile("cutarchive.rib.gz", longGzip.substr(0, longGzip.size() / 2));
+  writeFile("broken.rib", "ReadArchive \"cutarchive.rib.gz\"\n" + rest);
+  auto const broken = run(gman, {"broken.rib"});
+  check(broken.exitStatus == 1, "half a gzip'd archive exits 1");
+  check(slurp(kFirstPicture) == reference, "half a gzip'd archive draws the picture before the cut");
+  check(!std::filesystem::exists(kSecondPicture), "half a gzip'd archive draws no picture after the cut");
+  check(errorLine(broken.output, "./cutarchive.rib.gz", readError("./cutarchive.rib.gz", "unexpected end of file")) > 9,
+        "half a gzip'd archive reports the read error at the archive's line of the cut");
+}
+
 void checkDirectories(std::string const& gman) {
   std::filesystem::create_directories("textures");
   std::filesystem::create_directories("folder.rib");
@@ -363,6 +378,7 @@ int main(int argc, char* argv[]) {
   checkDraws(run(gman, {"long.rib.gz"}), "the long scene, gzip'd,", reference, Pictures::both);
 
   checkDamagedGzips(gman, reference, shortGzip, longGzip);
+  checkGzipArchives(gman, reference, longGzip);
   checkDirectories(gman);
   checkBlockCuts(gman);
 
