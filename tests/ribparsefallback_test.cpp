@@ -28,6 +28,7 @@
  * fallback overload of each of the 14 requests received.
  */
 
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <map>
@@ -37,6 +38,7 @@
 
 #include "check.h"
 #include "gmanascii.h"
+#include "gmanerror.h"
 #include "gmanribparse.h"
 #include "ri.h"
 
@@ -138,6 +140,29 @@ public:
     appendArray(positional, verts, totalVerts);
     record("PointsGeneralPolygons", positional, n, tokens, parms);
   }
+  RtVoid RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtInt verts[], RtInt ntags, RtToken tags[],
+                            RtInt numargs[], RtInt intargs[], RtFloat floatargs[], RtInt n, RtToken tokens[],
+                            RtPointer parms[]) override {
+    auto positional = std::vector<std::string>{fmt(mask), fmt(nf)};
+    appendArray(positional, nverts, nf);
+    auto totalVerts = RtInt{0};
+    for (auto i = RtInt{0}; i < nf; ++i) {
+      totalVerts += nverts[i];
+    }
+    appendArray(positional, verts, totalVerts);
+    positional.push_back(fmt(ntags));
+    appendArray(positional, tags, ntags);
+    appendArray(positional, numargs, 2 * ntags);
+    auto totalInts = RtInt{0};
+    auto totalFloats = RtInt{0};
+    for (auto i = RtInt{0}; i < ntags; ++i) {
+      totalInts += numargs[2 * i];
+      totalFloats += numargs[2 * i + 1];
+    }
+    appendArray(positional, intargs, totalInts);
+    appendArray(positional, floatargs, totalFloats);
+    record("SubdivisionMesh", positional, n, tokens, parms);
+  }
   RtVoid RiPatchV(RtToken type, RtInt n, RtToken tokens[], RtPointer parms[]) override {
     record("Patch", {fmt(type)}, n, tokens, parms);
   }
@@ -191,6 +216,43 @@ void checkCall(std::vector<RecordedCall> const& calls, std::size_t index, std::s
   check(call.params == params, request + ": every parameter's token and first value matches");
 }
 
+void checkSubdivisionRoundTrip(bool tagged) {
+  auto path = tagged ? "subdivisionmesh_writer_tagged.rib" : "subdivisionmesh_writer_empty.rib";
+  auto faceCounts = std::array<RtInt, 1>{4};
+  auto vertices = std::array<RtInt, 4>{0, 1, 2, 3};
+  auto tags = std::array<RtToken, 2>{"interpolateboundary", "crease"};
+  auto nargs = std::array<RtInt, 4>{0, 0, 2, 1};
+  auto intargs = std::array<RtInt, 2>{0, 1};
+  auto floatargs = std::array<RtFloat, 1>{2};
+  auto points = std::array<RtFloat, 12>{0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+  auto tokens = std::array<RtToken, 1>{"P"};
+  auto parms = std::array<RtPointer, 1>{points.data()};
+  auto writer = GMANASCII();
+  writer.RiBegin(path);
+  writer.RiSubdivisionMeshV("catmull-clark", 1, faceCounts.data(), vertices.data(), tagged ? 2 : 0,
+                            tagged ? tags.data() : nullptr, tagged ? nargs.data() : nullptr,
+                            tagged ? intargs.data() : nullptr, tagged ? floatargs.data() : nullptr, 1, tokens.data(),
+                            parms.data());
+  writer.RiSphereV(1, -1, 1, 360, 0, nullptr, nullptr);
+  writer.RiEnd();
+
+  auto received = FallbackRenderMan();
+  try {
+    GMANRIBParse parser(received, path);
+    parser.parse();
+  } catch (GMANError const&) {
+    check(false, std::string(path) + ": generated mesh should parse");
+    return;
+  }
+  check(received.calls.size() == 2, std::string(path) + ": mesh and subsequent sphere arrive");
+  auto expected = std::vector<std::string>{"catmull-clark", "1", "4", "0", "1", "2", "3", tagged ? "2" : "0"};
+  if (tagged) {
+    expected.insert(expected.end(), {"interpolateboundary", "crease", "0", "0", "2", "1", "0", "1", "2.000000"});
+  }
+  checkCall(received.calls, 0, "SubdivisionMesh", expected, {{"P", "0.000000"}});
+  checkCall(received.calls, 1, "Sphere", {"1.000000", "-1.000000", "1.000000", "360.000000"}, {});
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -237,6 +299,9 @@ int main(int argc, char* argv[]) {
   checkCall(renderMan.calls, 13, "PatchMesh", {"bicubic", "7", "nonperiodic", "8", "periodic"},
             {{"patchMeshData", "1500.000000"}});
   checkCall(renderMan.calls, 14, "Sphere", {"0.500000", "-0.500000", "0.500000", "360.000000"}, {});
+
+  checkSubdivisionRoundTrip(true);
+  checkSubdivisionRoundTrip(false);
 
   return checkSummary("GMANRIBParse's fallback dispatch reaches a renderer without supplied counts");
 }

@@ -697,9 +697,11 @@ RtVoid GMANASCII::RiSubdivisionMeshV(RtToken mask, RtInt nf, RtInt nverts[], RtI
   }
   printArray(vsize, verts);
 
+  out << " [";
   for (auto i = RtInt{0}; i < ntags; i++) {
     printToken(tags[i]);
   }
+  out << " ]";
   printArray(ntags * 2, numargs);
 
   auto isize = RtInt{0};

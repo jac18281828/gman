@@ -131,7 +131,7 @@ print a warning and set nothing. gman stores any other option and leaves it unus
 | PatchMesh | Draws a grid of patches. | 3.1 | Yes | Yes | "P" only. |
 | NuPatch | Draws a NURBS surface. | 3.1 | Yes | Yes | Z-buffer only. |
 | TrimCurve | Cuts NURBS surfaces along curves. | 3.1 | Yes | No |  |
-| SubdivisionMesh | Draws a smooth surface from a coarse mesh. | 3.2 | Yes | Yes | "catmull-clark" only. |
+| SubdivisionMesh | Draws a smooth surface from a coarse mesh. | 3.2 | Yes | Yes | "catmull-clark" only. RIB output brackets the tag list, including an empty list. |
 | Sphere | Draws a sphere or a part of one. | 3.1 | Yes | Yes |  |
 | Cone | Draws a cone. | 3.1 | Yes | Yes |  |
 | Cylinder | Draws a cylinder. | 3.1 | Yes | Yes |  |
