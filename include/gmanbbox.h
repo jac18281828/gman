@@ -111,15 +111,15 @@ template <typename T> BBox<T> unionOf(BBox<T> const& a, BBox<T> const& b) {
 
 namespace boxmath {
 
-template <typename> inline constexpr bool isBBox = false;
-template <typename T> inline constexpr bool isBBox<BBox<T>> = true;
+template <typename> inline constexpr bool kIsBBox = false;
+template <typename T> inline constexpr bool kIsBBox<BBox<T>> = true;
 
 template <typename R, typename Proj>
 using ProjectedBox = std::remove_cvref_t<std::invoke_result_t<Proj&, std::ranges::range_reference_t<R>>>;
 
 template <typename R, typename Proj>
 concept BoxProjection = std::ranges::input_range<R> && std::invocable<Proj&, std::ranges::range_reference_t<R>> &&
-                        isBBox<ProjectedBox<R, Proj>>;
+                        kIsBBox<ProjectedBox<R, Proj>>;
 
 } // namespace boxmath
 

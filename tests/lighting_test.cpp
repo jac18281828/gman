@@ -135,7 +135,7 @@ void testTerminator(const std::string& gman) {
     return;
   }
 
-  // The background (DefaultBGColor) is black, an extreme value like any
+  // The background (kDefaultBGColor) is black, an extreme value like any
   // lit or unlit sample of an unlit-capable matte sphere (Ka=0 here), so
   // "brightest pixel" and "first lit pixel" both have to stay inside the
   // sphere's own silhouette -- otherwise the background itself, everywhere

@@ -48,8 +48,6 @@ public:
   // public types
   typedef GMANRenderer* (*LoadRendererFnc)();
 
-  static const char* LoadRendererFncName;
-
 private:
   GMANRenderer* renderer;
 

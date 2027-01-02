@@ -73,7 +73,7 @@ void jpegErrorExit(j_common_ptr cinfo) {
 //
 // 75 matches libjpeg's own conventional default quality.
 OutputJPEG::OutputJPEG(char const* path, int width, int height)
-    : GMANOutput(path, width, height, DefaultBGColor), quality(75) {};
+    : GMANOutput(path, width, height, kDefaultBGColor), quality(75) {};
 
 // default destructor
 OutputJPEG::~OutputJPEG() = default;

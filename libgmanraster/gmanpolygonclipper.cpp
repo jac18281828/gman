@@ -41,8 +41,8 @@
 
 namespace {
 
-constexpr unsigned planeCount = GMANBOTTOM + 1U;
-constexpr unsigned allPlanes = (1U << planeCount) - 1U;
+constexpr unsigned kPlaneCount = GMANBOTTOM + 1U;
+constexpr unsigned kAllPlanes = (1U << kPlaneCount) - 1U;
 
 GMANVector4 unitPlane(GMANVector4 const& plane) { return gman::normalized(plane).value_or(plane); }
 
@@ -103,7 +103,7 @@ GMANPolygonClipper::~GMANPolygonClipper() = default;
 
 unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
   auto passed = 0U;
-  for (auto plane = 0U; plane < planeCount; plane++) {
+  for (auto plane = 0U; plane < kPlaneCount; plane++) {
     if (clipper[plane].isInside(corner)) {
       passed |= 1U << plane;
     }
@@ -113,7 +113,7 @@ unsigned GMANPolygonClipper::planesPassed(GMANVertex4 const& corner) const {
 
 int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const GMANViewingSystem* vs) {
   const auto planes = gman::clipPlanes(*vs);
-  for (auto plane = 0U; plane < planeCount; plane++) {
+  for (auto plane = 0U; plane < kPlaneCount; plane++) {
     clipper[plane].setNormal(planes[plane]);
   }
   // The yon plane keeps its unscaled normal for the inside test; a crossing
@@ -123,8 +123,8 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
 
   const auto nVerts = face->getNumVerts();
   auto corners = std::array<GMANVertex4, GMAN_NFACE_VERTS>();
-  auto passesAll = allPlanes;
-  auto failsAll = allPlanes;
+  auto passesAll = kAllPlanes;
+  auto failsAll = kAllPlanes;
   for (auto i = 0; i < nVerts; i++) {
     // get world space vertex position pointer
     auto const* vert = face->getVertex(i);
@@ -141,7 +141,7 @@ int GMANPolygonClipper::clip(GMANFace const* face, GMANOutputPolygon& out, const
   if (failsAll != 0) {
     return out.getNumVert();
   }
-  if (passesAll == allPlanes) {
+  if (passesAll == kAllPlanes) {
     for (auto i = 0; i < nVerts; i++) {
       out.addVertex(corners[i]);
     }

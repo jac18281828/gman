@@ -38,13 +38,13 @@
  */
 
 // default constructor
-GMANBitmap::GMANBitmap() : background(DefaultBGColor) {
+GMANBitmap::GMANBitmap() : background(kDefaultBGColor) {
   xres = 0;
   yres = 0;
 };
 
 // construct a bitmap with the specified width and height
-GMANBitmap::GMANBitmap(int width, int height, const GMANColor& bgcolor = DefaultBGColor) : background(bgcolor) {
+GMANBitmap::GMANBitmap(int width, int height, const GMANColor& bgcolor = kDefaultBGColor) : background(bgcolor) {
   set(width, height, bgcolor);
 };
 

@@ -93,7 +93,7 @@ gman::Real storedCropFraction(gman::Real requested) {
 
 } // namespace
 
-GMANOptions::OutputDefaults GMANOptions::outputDefaults = {GMANDisplayXRES, GMANDisplayYRES, GMANDisplayPAR};
+GMANOptions::OutputDefaults GMANOptions::outputDefaults = {kDisplayXRes, kDisplayYRes, kDisplayPar};
 
 /*
  * RenderMan API camera, display and additional options.
@@ -108,41 +108,41 @@ GMANOptions::GMANOptions() : imager(nullptr) {
 
   frameAspectRatio = -1;
 
-  setCropWindow(DefaultCropWindowXMIN, DefaultCropWindowXMAX, DefaultCropWindowYMIN, DefaultCropWindowYMAX);
+  setCropWindow(kDefaultCropWindowXMin, kDefaultCropWindowXMax, kDefaultCropWindowYMin, kDefaultCropWindowYMax);
 
   projection.name = RI_ORTHOGRAPHIC;
 
-  clipping.nearDist = DefaultClippingNear;
-  clipping.farDist = DefaultClippingFar;
+  clipping.nearDist = kDefaultClippingNear;
+  clipping.farDist = kDefaultClippingFar;
 
-  depthOfField.fstop = DefaultFStop;
+  depthOfField.fstop = kDefaultFStop;
 
-  shutter.min = DefaultShutterOpen;
-  shutter.max = DefaultShutterClose;
+  shutter.min = kDefaultShutterOpen;
+  shutter.max = kDefaultShutterClose;
 
   // **** DISPLAY OPTIONS ****
-  pixelSamples.xsamples = DefaultPixelSamplesX;
-  pixelSamples.ysamples = DefaultPixelSamplesY;
+  pixelSamples.xsamples = kDefaultPixelSamplesX;
+  pixelSamples.ysamples = kDefaultPixelSamplesY;
 
-  pixelFilter.filterfunc = DefaultFilterFunc;
-  pixelFilter.xwidth = DefaultFilterXWidth;
-  pixelFilter.ywidth = DefaultFilterYWidth;
+  pixelFilter.filterfunc = kDefaultFilterFunc;
+  pixelFilter.xwidth = kDefaultFilterXWidth;
+  pixelFilter.ywidth = kDefaultFilterYWidth;
 
-  exposure.gain = DefaultGain;
-  exposure.gamma = DefaultGamma;
+  exposure.gain = kDefaultGain;
+  exposure.gamma = kDefaultGamma;
 
-  colorQuantize.one = DefaultColorQuantizerOne;
-  colorQuantize.min = DefaultColorQuantizerMin;
-  colorQuantize.max = DefaultColorQuantizerMax;
-  colorQuantize.ditheramplitude = DefaultColorQuantizerDA;
+  colorQuantize.one = kDefaultColorQuantizerOne;
+  colorQuantize.min = kDefaultColorQuantizerMin;
+  colorQuantize.max = kDefaultColorQuantizerMax;
+  colorQuantize.ditheramplitude = kDefaultColorQuantizerDA;
 
-  depthQuantize.one = DefaultDepthQuantizerOne;
+  depthQuantize.one = kDefaultDepthQuantizerOne;
 
   // **** ADDITIONAL OPTIONS ****
   hider.type = RI_HIDDEN;
-  relativeDetail = DefaultRelativeDetail;
+  relativeDetail = kDefaultRelativeDetail;
 
-  background = DefaultBGColor;
+  background = kDefaultBGColor;
   screenWindowSet = false;
 };
 

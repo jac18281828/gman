@@ -37,7 +37,7 @@
  * (tests/filters_test.cpp) and called through GMANSampleBuffer::resolve,
  * which dereferences whichever one GMANOptions::getPixelFilter holds as
  * its filterfunc. GMANOptions defaults that pointer to RiGaussianFilter
- * (gmandefaults.cpp's DefaultFilterFunc); RiPixelFilter can replace it
+ * (gmandefaults.cpp's kDefaultFilterFunc); RiPixelFilter can replace it
  * with any of these, RiBoxFilter included. gmanascii.cpp separately
  * compares filter function pointers by address in roughly two dozen
  * places to pick a RIB keyword to echo -- a comparison, not a call.

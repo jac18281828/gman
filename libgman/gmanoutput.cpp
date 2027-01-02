@@ -148,7 +148,7 @@ std::vector<float> floatSamples(GMANBitmap const& image, gman::Real gain, gman::
 GMANOutput::GMANOutput() : GMANFrameBuffer(), outputName() {}
 
 GMANOutput::GMANOutput(const char* name, int width, int height)
-    : GMANFrameBuffer(width, height, DefaultBGColor), outputName(name) {};
+    : GMANFrameBuffer(width, height, kDefaultBGColor), outputName(name) {};
 
 // default constructor
 GMANOutput::GMANOutput(const char* name, int width, int height, const GMANColor& background)

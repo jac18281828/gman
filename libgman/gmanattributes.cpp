@@ -43,7 +43,7 @@
 #include "ri.h"
 
 namespace {
-constexpr auto NCOMPS = 3;
+constexpr auto kColorComponents = 3;
 
 // Binds a resolved module and its already-checked typed accessor together:
 // on success module owns the loaded shader and typed points into it; on any
@@ -68,7 +68,7 @@ GMANAttributes::GMANAttributes()
     : atmosphere(NULL), interior(NULL), exterior(NULL), displacement(NULL)
 
 { // Shading attributes
-  for (auto i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < kColorComponents; i++) {
     color[i] = 1.0;
     opacity[i] = 1.0;
   }
@@ -90,12 +90,12 @@ GMANAttributes::GMANAttributes()
 GMANAttributes::~GMANAttributes() = default;
 
 void GMANAttributes::setColor(RtColor c) {
-  for (auto i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < kColorComponents; i++) {
     color[i] = c[i];
   }
 }
 void GMANAttributes::setOpacity(RtColor o) {
-  for (auto i = 0; i < NCOMPS; i++) {
+  for (auto i = 0; i < kColorComponents; i++) {
     opacity[i] = o[i];
   }
 }

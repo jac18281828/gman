@@ -96,7 +96,7 @@ void torusTangents(double R, double r, double thetamaxRad, double phiSpanDeg, do
   const auto sinTheta = py / radial;
   const auto cosPhi = (radial - R) / r;
   const auto sinPhi = pz / r;
-  const auto alongV = phiSpanDeg * DEGTORAD * r;
+  const auto alongV = phiSpanDeg * kDegToRad * r;
   dPdu = GMANVector((gman::Real)(-thetamaxRad * py), (gman::Real)(thetamaxRad * px), 0.0);
   dPdv = GMANVector((gman::Real)(-alongV * sinPhi * cosTheta), (gman::Real)(-alongV * sinPhi * sinTheta),
                     (gman::Real)(alongV * cosPhi));
@@ -192,7 +192,7 @@ bool GMANRayTorus::intersect(GMANRay const& ray, GMANHit& hit) const {
     const auto radial =
         std::sqrt(root.px * root.px + root.py * root.py); // > 0: minorradius < majorradius, guarded above.
     const auto phiRad = std::atan2(root.pz, radial - R);
-    const auto phiDeg0 = phiRad / DEGTORAD;
+    const auto phiDeg0 = phiRad / kDegToRad;
 
     auto v = 0.0;
     if (!torusBandParameter(phiDeg0, loBound, hiBound, phimin, phimax, v))

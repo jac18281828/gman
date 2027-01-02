@@ -48,7 +48,7 @@ constexpr int quantizedBitsPerSample(int max) { return max > 255 ? 16 : 8; }
 // amplitude finite: save, this function's only caller, refuses other requests
 // through checkQuantize and writes one 0 as float.
 inline std::uint16_t quantizedSample(GMANColor::ColorSampleType v, GMANQuantize const& quantize, Real xi) {
-  static_assert(GMANColor::hasFloatingPointSamples, "quantizing designed for normalized floating point math");
+  static_assert(GMANColor::kHasFloatingPointSamples, "quantizing designed for normalized floating point math");
 
   const auto value = std::isnan(v) ? 0.0 : static_cast<double>(v);
   const auto rounded = std::floor(static_cast<double>(quantize.one) * value + 0.5 +

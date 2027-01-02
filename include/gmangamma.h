@@ -37,7 +37,7 @@ namespace gman {
 // gamma-lift into a nonzero byte. GMANColor is trivially copyable and three
 // floats wide, so it is taken and returned in registers.
 inline GMANColor gammaCorrected(GMANColor color, Real gain, Real gamma) {
-  static_assert(GMANColor::hasFloatingPointSamples, "gamma correction designed for normalized floating point math");
+  static_assert(GMANColor::kHasFloatingPointSamples, "gamma correction designed for normalized floating point math");
 
   if (gain == 1.0f && gamma == 1.0f) {
     return color;

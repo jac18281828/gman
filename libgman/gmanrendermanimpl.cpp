@@ -289,12 +289,12 @@ void storeNamedOptions(GMANDictionary& dictionary, std::string const& option, in
 
 void requireRgbColorSamples(GMANOptions const& options, char const* request) {
   const auto samples = options.getColorSamples().getNumber();
-  if (samples == DefaultColorSamples) {
+  if (samples == kDefaultColorSamples) {
     return;
   }
   throw GMANError(RIE_UNIMPLEMENT, RIE_ERROR,
                   std::format("{} with {} color samples is unsupported: GMAN shades in {}-component RGB.", request,
-                              samples, DefaultColorSamples)
+                              samples, kDefaultColorSamples)
                       .c_str());
 }
 
@@ -1220,7 +1220,7 @@ RtVoid GMANRenderManImpl::RiRotate(RtFloat angle, RtFloat dx, RtFloat dy, RtFloa
     reportIgnoredDegenerateAxis("Rotate", "the axis has no direction");
     return;
   }
-  buildTransform(gman::rot<gman::Real>(angle * DEGTORAD, axis->getX(), axis->getY(), axis->getZ()));
+  buildTransform(gman::rot<gman::Real>(angle * kDegToRad, axis->getX(), axis->getY(), axis->getZ()));
 }
 RtVoid GMANRenderManImpl::RiScale(RtFloat sx, RtFloat sy, RtFloat sz) {
   if (!allowed(cmdScale)) {

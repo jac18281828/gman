@@ -52,9 +52,6 @@ public:
   typedef GMANShader* (*LoadShaderFnc)(GMANParameterList const&, gman::TextureResolver const&);
   typedef void (*DestroyShaderFnc)(GMANShader*);
 
-  static const char* LoadShaderFncName;
-  static char const* DestroyShaderFncName;
-
 private:
   // The one instance GMANLoadShader returned. It is destroyed through the same
   // plugin's GMANDestroyShader rather than delete, since the plugin's

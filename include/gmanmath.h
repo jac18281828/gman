@@ -34,10 +34,10 @@
 #include "gmanreal.h"
 
 // GMan constants
-inline constexpr double DEGTORAD = std::numbers::pi / 180.0;
+inline constexpr double kDegToRad = std::numbers::pi / 180.0;
 
 // Trigonometric functions - asandro
-constexpr gman::Real GMANRadians(gman::Real degrees) { return (gman::Real)(degrees * DEGTORAD); }
+constexpr gman::Real GMANRadians(gman::Real degrees) { return (gman::Real)(degrees * kDegToRad); }
 
 inline gman::Real GMANAtan(gman::Real y, gman::Real x) { return (gman::Real)atan2(y, x); }
 

@@ -66,7 +66,7 @@ void checkRejectedBelowOne(ColorSamplesRenderMan& renderMan, int count) {
   check(thrown.threw, label + " throws");
   check(thrown.code == RIE_RANGE, label + " throws RIE_RANGE");
   check(thrown.severity == RIE_ERROR, label + " throws at RIE_ERROR");
-  check(renderMan.options().getColorSamples().getNumber() == DefaultColorSamples,
+  check(renderMan.options().getColorSamples().getNumber() == kDefaultColorSamples,
         label + " leaves the stored count as it was");
 }
 
@@ -101,7 +101,7 @@ void checkColorAndOpacityRefused(ColorSamplesRenderMan& renderMan, int count) {
   RtColor const priorColor = {0.25f, 0.5f, 0.75f};
   RtColor const priorOpacity = {0.125f, 0.375f, 0.625f};
 
-  setColorSamples(renderMan, DefaultColorSamples);
+  setColorSamples(renderMan, kDefaultColorSamples);
   renderMan.RiColor(const_cast<RtFloat*>(priorColor));
   renderMan.RiOpacity(const_cast<RtFloat*>(priorOpacity));
   setColorSamples(renderMan, count);
@@ -173,14 +173,14 @@ public:
   std::vector<RtFloat> opacity;
   int spheres = 0;
 
-  RtVoid RiColor(RtColor value) override { color.assign(value, value + DefaultColorSamples); }
-  RtVoid RiOpacity(RtColor value) override { opacity.assign(value, value + DefaultColorSamples); }
+  RtVoid RiColor(RtColor value) override { color.assign(value, value + kDefaultColorSamples); }
+  RtVoid RiOpacity(RtColor value) override { opacity.assign(value, value + kDefaultColorSamples); }
   RtVoid RiSphereV(RtFloat, RtFloat, RtFloat, RtFloat, RtInt, RtToken[], RtPointer[]) override { ++spheres; }
 };
 
 void checkCountThroughBase(GMANRenderMan& renderMan, std::string const& label) {
   renderMan.RiBegin("gmanzbuffer");
-  check(renderMan.colorSampleCount() == DefaultColorSamples, label + "the count starts at three");
+  check(renderMan.colorSampleCount() == kDefaultColorSamples, label + "the count starts at three");
 
   setColorSamples(renderMan, 5);
   check(renderMan.colorSampleCount() == 5, label + "ColorSamples 5 sets the count");

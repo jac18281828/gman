@@ -372,7 +372,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
 Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
-constexpr auto answers = LobeAnswers{
+constexpr auto kAnswers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace lambertLobe
@@ -400,7 +400,7 @@ GMANColor diffuseTransmittance(Lobe const& lobe) { return lobe.weight; }
 
 Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
-constexpr auto answers = LobeAnswers{
+constexpr auto kAnswers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, oppositeSide};
 
 } // namespace diffuseTransmissionLobe
@@ -440,7 +440,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
 Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
-constexpr auto answers = LobeAnswers{
+constexpr auto kAnswers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, sameSide};
 
 } // namespace ggxLobe
@@ -468,16 +468,16 @@ GMANColor beneathFactor(Lobe const& lobe, Real fresnel) {
 Real selectionWeight(Lobe const& lobe, Real fresnel) { return ggxLobe::selectionWeight(lobe, fresnel) * fresnel; }
 
 // A coat draws as a GGX lobe of its alpha does, with that lobe's density.
-constexpr auto answers = LobeAnswers{eval,
-                                     ggxLobe::pdf,
-                                     ggxLobe::sample,
-                                     ggxLobe::diffuseReflectance,
-                                     ggxLobe::thinTransmittance,
-                                     ggxLobe::diffuseTransmittance,
-                                     selectionWeight,
-                                     sameSide,
-                                     beneathFactor,
-                                     fresnelReflectance};
+constexpr auto kAnswers = LobeAnswers{eval,
+                                      ggxLobe::pdf,
+                                      ggxLobe::sample,
+                                      ggxLobe::diffuseReflectance,
+                                      ggxLobe::thinTransmittance,
+                                      ggxLobe::diffuseTransmittance,
+                                      selectionWeight,
+                                      sameSide,
+                                      beneathFactor,
+                                      fresnelReflectance};
 
 } // namespace coatLobe
 
@@ -501,7 +501,7 @@ GMANColor diffuseTransmittance(Lobe const& /*lobe*/) { return kBlack; }
 
 Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) { return channelMean(lobe.weight); }
 
-constexpr auto answers = LobeAnswers{
+constexpr auto kAnswers = LobeAnswers{
     eval, pdf, sample, diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight, anySide};
 
 } // namespace mirrorLobe
@@ -562,7 +562,7 @@ Real selectionWeight(Lobe const& lobe, Real /*fresnel*/) {
 
 Real etaSquared(Lobe const& lobe) { return lobe.eta * lobe.eta; }
 
-constexpr auto answers = LobeAnswers{
+constexpr auto kAnswers = LobeAnswers{
     eval,    pdf,       sample,    diffuseReflectance, thinTransmittance, diffuseTransmittance, selectionWeight,
     anySide, passesAll, noFresnel, etaSquared};
 
@@ -573,17 +573,17 @@ constexpr auto answers = LobeAnswers{
 LobeAnswers const& answersFor(Lobe const& lobe) {
   switch (lobe.kind) {
   case LobeKind::lambert:
-    return lambertLobe::answers;
+    return lambertLobe::kAnswers;
   case LobeKind::diffuseTransmission:
-    return diffuseTransmissionLobe::answers;
+    return diffuseTransmissionLobe::kAnswers;
   case LobeKind::ggx:
-    return ggxLobe::answers;
+    return ggxLobe::kAnswers;
   case LobeKind::mirror:
-    return mirrorLobe::answers;
+    return mirrorLobe::kAnswers;
   case LobeKind::dielectric:
-    return dielectricLobe::answers;
+    return dielectricLobe::kAnswers;
   case LobeKind::coat:
-    return coatLobe::answers;
+    return coatLobe::kAnswers;
   }
   std::abort();
 }

@@ -111,7 +111,7 @@ std::string edgeRib(const std::string& display, const std::string& filterLine, c
 // A fixture for the two PixelFilter width guards below: geometry covers
 // every pixel in the frame, so "resolved correctly" and "fell back to
 // GMANSampleBuffer::resolve's empty-support black" stay distinguishable
-// regardless of DefaultBGColor -- unlike edgeRib, whose uncovered half
+// regardless of kDefaultBGColor -- unlike edgeRib, whose uncovered half
 // would collide with a future black background.
 std::string fullFrameRib(std::string const& display, std::string const& filterLine, std::string const& samplesLine) {
   return "Display \"" + display +
@@ -248,7 +248,7 @@ void testSampleCountCeiling(const std::string& gman) {
 // colour regardless of the scene's own content. A full-frame fixture (every
 // pixel covered by bright geometry, not edgeRib's half-background scene)
 // keeps "resolved" and "fell back to black" distinguishable independent of
-// DefaultBGColor. The guard must keep that fallback from happening.
+// kDefaultBGColor. The guard must keep that fallback from happening.
 void testPixelFilterZeroWidthGuard(const std::string& gman) {
   writeFile("full_filter_zero.rib",
             fullFrameRib("full_filter_zero.tif", "PixelFilter \"box\" 0 0\n", "PixelSamples 4 4\n"));

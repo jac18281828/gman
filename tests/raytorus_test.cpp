@@ -59,16 +59,16 @@ bool near(RtFloat a, RtFloat b, RtFloat tol = kTolerance) { return std::fabs(a -
 // by (theta, phi) in degrees rather than by (u, v): lets a test aim at a
 // point outside a particular instance's own wedge or band.
 GMANPoint torusPointAt(double majorradius, double minorradius, double thetaDeg, double phiDeg) {
-  const auto theta = thetaDeg * DEGTORAD;
-  const auto phi = phiDeg * DEGTORAD;
+  const auto theta = thetaDeg * kDegToRad;
+  const auto phi = phiDeg * kDegToRad;
   const auto factor = majorradius + minorradius * std::cos(phi);
   return GMANPoint((RtFloat)(factor * std::cos(theta)), (RtFloat)(factor * std::sin(theta)),
                    (RtFloat)(minorradius * std::sin(phi)));
 }
 
 GMANVector torusNormalAt(double thetaDeg, double phiDeg) {
-  const auto theta = thetaDeg * DEGTORAD;
-  const auto phi = phiDeg * DEGTORAD;
+  const auto theta = thetaDeg * kDegToRad;
+  const auto phi = phiDeg * kDegToRad;
   const auto cosPhi = std::cos(phi);
   auto n = GMANVector((RtFloat)(cosPhi * std::cos(theta)), (RtFloat)(cosPhi * std::sin(theta)), (RtFloat)std::sin(phi));
   n = gman::normalized(n).value_or(n);

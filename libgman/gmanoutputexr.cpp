@@ -92,7 +92,7 @@ void writeEXR(std::string const& outputName, int xres, int yres, GMANOutput::Dis
 
 } // namespace
 
-OutputEXR::OutputEXR(char const* path, int width, int height) : GMANOutput(path, width, height, DefaultBGColor) {};
+OutputEXR::OutputEXR(char const* path, int width, int height) : GMANOutput(path, width, height, kDefaultBGColor) {};
 
 OutputEXR::~OutputEXR() = default;
 

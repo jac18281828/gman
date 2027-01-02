@@ -42,7 +42,7 @@ namespace gman {
 
 // near=1 far=+infinity (The RenderMan Companion)
 template <typename T> Matrix4<T> persp(T fov) {
-  const auto t = T(tan((fov / 2) * DEGTORAD));
+  const auto t = T(tan((fov / 2) * kDegToRad));
   const T entries[4][4] = {{1, 0, 0, t}, {0, 1, 0, -t}, {0, 0, 1, t}, {0, 0, 0, 0}};
   return Matrix4<T>(entries);
 }
@@ -138,7 +138,7 @@ template <typename T> Matrix4<T> skew(T angle, Vector<T> const& a, Vector<T> con
 // and it exceeds w, so a clipper that tests the far plane must drop it
 // (GMANViewingSystem::hasFarPlane).
 template <typename T> Matrix4<T> prjPersp(T fov, T nearDist, T farDist) {
-  const auto invT = T(1.0 / tan((fov / 2) * DEGTORAD));
+  const auto invT = T(1.0 / tan((fov / 2) * kDegToRad));
   if (farDist >= kRiInfinity<T>) {
     const T unbounded[4][4] = {{invT, 0, 0, 0}, {0, invT, 0, 0}, {0, 0, 0, -nearDist}, {0, 0, 1, 0}};
     return Matrix4<T>(unbounded);
