@@ -74,6 +74,15 @@
 
 namespace {
 
+// Pins every image this plugin renders; changing it moves all of them.
+constexpr std::uint32_t kSeed = 0x9e3779b9u;
+
+// Seeds the pattern of the fresh batch, a hash stream independent of kSeed's.
+constexpr std::uint32_t kFreshSeed = 0x7f4a7c15u;
+
+constexpr char const* kDenoiseAtrous = "atrous";
+constexpr char const* kDenoiseNone = "none";
+
 // Russian roulette plays from this vertex on, counted from 0.
 constexpr std::uint32_t kRouletteFirstVertex = 3;
 
@@ -197,15 +206,6 @@ std::uint32_t requiredPaths(SlotStatistics const& pilot, Real tolerance, std::ui
 } // namespace gman
 
 namespace {
-
-// Pins every image this plugin renders; changing it moves all of them.
-constexpr std::uint32_t kSeed = 0x9e3779b9u;
-
-// Seeds the pattern of the fresh batch, a hash stream independent of kSeed's.
-constexpr std::uint32_t kFreshSeed = 0x7f4a7c15u;
-
-constexpr char const* kDenoiseAtrous = "atrous";
-constexpr char const* kDenoiseNone = "none";
 
 gman::Real meanChannel(GMANColor const& c) { return (c.getRed() + c.getGreen() + c.getBlue()) / (gman::Real)3.0; }
 

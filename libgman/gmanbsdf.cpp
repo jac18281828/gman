@@ -43,6 +43,16 @@
 
 namespace gman {
 
+namespace {
+
+constexpr Real kTwoPi = 2.0f * std::numbers::pi_v<Real>;
+
+constexpr Real kMinEta = 0.01f;
+constexpr Real kMinCoatEta = 1.0f;
+constexpr Real kMaxEta = 100.0f;
+
+} // namespace
+
 FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO) {
   const auto cosine = std::fabs(cosThetaO);
   if (etaO == etaI) {
@@ -61,12 +71,6 @@ FresnelResult dielectricFresnel(Real etaO, Real etaI, Real cosThetaO) {
 }
 
 namespace {
-
-constexpr Real kTwoPi = 2.0f * std::numbers::pi_v<Real>;
-
-constexpr Real kMinEta = 0.01f;
-constexpr Real kMinCoatEta = 1.0f;
-constexpr Real kMaxEta = 100.0f;
 
 // A NaN fails both comparisons and maps to 0.
 Real clampToUnit(Real value) {

@@ -41,6 +41,8 @@ GMAN — a RenderMan-compatible renderer in C++20, for macOS, Linux and Windows.
 - Lower-case filenames; `methodName`, `SymbolName`.
 - Name a constant at file, namespace or class scope `kConstantName`, and a local
   constant as any other local.
+- Declare constants at the top of their file, before any function. One that
+  names a function follows it.
 
 ## Abstraction
 - Abstract to remove duplication or enforce an invariant.

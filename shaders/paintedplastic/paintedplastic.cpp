@@ -40,6 +40,12 @@
 #include "gmanvector.h"
 #include "ri.h"
 
+namespace {
+
+constexpr gman::Real kFrameTolerance = 1.0e-4;
+
+} // namespace
+
 /**
  * surface paintedplastic(float Ka=1, Kd=.5, Ks=.5, roughness=.1;
  *                        color specularcolor=1; string texturename="";
@@ -130,8 +136,6 @@ private:
 };
 
 namespace {
-
-constexpr gman::Real kFrameTolerance = 1.0e-4;
 
 GMANVector withoutComponent(GMANVector const& v, GMANVector const& unitAxis) { return v - unitAxis * v.dot(unitAxis); }
 
